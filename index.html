@@ -682,6 +682,9 @@ details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 @media print{body.printing-report>*:not(#sheets){display:none!important}body.printing-report #sheets .wrap:not(:last-child){display:none}body.printing-report .bd,body.printing-report .grab,body.printing-report .x,body.printing-report .row2{display:none!important}body.printing-report .sheet{position:static!important;transform:none!important;max-height:none!important;overflow:visible!important;background:#fff!important;color:#111!important;box-shadow:none!important}body.printing-report #sheets .wrap{position:static!important}body.printing-report .card,body.printing-report .vrule{background:#f4f4f6!important;color:#111!important;border-color:#ddd!important}}
 @keyframes dnfade{from{opacity:0}to{opacity:1}}
 /* lista della spesa e carte fedeltà */
+.gs-s{display:flex;align-items:center;gap:8px}.gs-step{display:inline-flex;align-items:center;gap:2px;flex:none;border:1px solid var(--stroke2);border-radius:12px;padding:1px}
+.gs-step button{width:34px;height:30px;border:0;background:rgba(255,255,255,.06);color:var(--text);border-radius:10px;font-size:18px;font-weight:800;padding:0;line-height:1}.gs-step b{min-width:30px;text-align:center;color:var(--text);font-size:13.5px;white-space:nowrap;padding:0 2px}
+.gs-row.on .gs-step b{color:var(--text)}.gs-dest{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07);font-size:12.5px}.gs-dest+.gs-add{border-top:0;padding-top:0}.gs-dest .chip{padding:6px 11px;font-size:12.5px}
 .gs-lr{display:flex;align-items:center;gap:8px;flex:none}.gs-in{width:34px;min-width:34px;height:30px;padding:0;display:grid;place-items:center;font-weight:800;font-size:15px}.gs-last{padding:6px 14px 12px!important}.gs-lasts{display:none}@media (min-width:1100px){.gs-lastm{display:none}.gs-lasts{display:block}.gs-lasts .h-label{margin-top:0!important}}
 .gs-home{display:flex;align-items:center;gap:12px;padding:14px 16px!important;cursor:pointer}
 .gs-chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -5998,7 +6001,7 @@ function gsDraw(w, force) {
   const pct = b && b.eff > 0 ? Math.max(0, Math.min(100, (b.spent + (b.pend || 0)) / b.eff * 100)) : 0, lp = b && b.eff > 0 ? Math.max(0, Math.min(100 - pct, all.tot / b.eff * 100)) : 0;
   const row = i => { const ln = gsLine(i), prev = i.ph.length ? i.ph[i.ph.length - 1] : null, up = prev && i.p != null && Math.abs(prev.p - i.p) > 0.004;
     return `<div class="gs-row ${i.st === 2 ? 'on' : ''}"><button class="gs-ck" data-act="gs-tog" data-id="${esc(i.id)}" aria-label="${i.st === 2 ? 'Togli dal carrello' : 'Metti nel carrello'}: ${esc(i.n)}">${i.st === 2 ? '✓' : ''}</button>
-      <div class="gs-mid" data-act="gs-item" data-id="${esc(i.id)}"><div class="gs-n ell">${esc(i.n)}</div><div class="gs-s ell">${i.p == null ? `${gsQty(i)} · <span class="a">prezzo da inserire</span>` : `${gsQty(i)} × ${gsPer(i)}${i.pd ? ' · del ' + dm(i.pd) : ''}${up ? ` · <span class="${i.p > prev.p ? 'a' : 'g'}">era ${eur(prev.p)}</span>` : ''}`}</div></div>
+      <div class="gs-mid" data-act="gs-item" data-id="${esc(i.id)}"><div class="gs-n ell">${esc(i.n)}</div><div class="gs-s"><span class="gs-step"><button data-act="gs-qd" data-d="-1" data-id="${esc(i.id)}" aria-label="Uno in meno">−</button><b>${gsQty(i)}</b><button data-act="gs-qd" data-d="1" data-id="${esc(i.id)}" aria-label="Uno in più">+</button></span><span class="ell">${i.p == null ? '<span class="a">senza prezzo</span>' : `× ${gsPer(i)}${up ? ` · <span class="${i.p > prev.p ? 'a' : 'g'}">era ${eur(prev.p)}</span>` : i.pd ? ' · del ' + dm(i.pd) : ''}`}</span></div></div>
       ${ln == null ? `<button class="chipbtn gs-pbtn" data-act="gs-price" data-id="${esc(i.id)}">📷 Prezzo</button>` : `<b class="num gs-v" data-act="gs-item" data-id="${esc(i.id)}">${eur(ln)}</b>`}</div>`; };
   const trips = gsTrips(s.id).slice(0, 3), last = gsTrips(s.id).find(t => t.items.length), lastH = last ? gsLastHTML(last, !all.n) : '';
   const others = stores.filter(x => x.id !== s.id && gsItems(x.id).some(i => i.st > 0));
@@ -6014,7 +6017,8 @@ function gsDraw(w, force) {
       ${!all.n && lastH ? `<div class="gs-lastm">${lastH}</div>` : ''}<div class="card tight gs-list">
         <div class="h-label gs-h">Da prendere${need.length ? ` · ${need.length}` : ''}</div>${need.map(row).join('') || '<div class="gs-empty">Niente da prendere qui</div>'}
         ${cart.length ? `<div class="h-label gs-h" style="margin-top:6px">Nel carrello · ${cart.length}</div>${cart.map(row).join('')}` : ''}
-        <div class="gs-add"><input id="gs-q" placeholder="Aggiungi prodotto" autocomplete="off" enterkeyhint="done" value="${esc(st.q)}"><button class="btn sm primary" data-act="gs-add">＋</button></div>
+        <div class="gs-dest"><span class="m">Aggiungi in</span><button class="chip ${gsDest(w) === 1 ? 'on' : ''}" data-act="gs-dest" data-v="1">📝 Lista</button><button class="chip ${gsDest(w) === 2 ? 'on' : ''}" data-act="gs-dest" data-v="2">🛒 Carrello</button></div>
+        <div class="gs-add"><input id="gs-q" placeholder="${gsDest(w) === 2 ? 'Cosa hai messo nel carrello?' : 'Aggiungi prodotto'}" autocomplete="off" enterkeyhint="done" value="${esc(st.q)}"><button class="btn sm primary" data-act="gs-add">＋</button></div>
         <div class="gs-sugg" id="gs-sugg"></div>
       </div>
       <div class="gs-tot"><span class="ell">Totale lista${inC.n ? ` <small class="m">· nel carrello ${eur(inC.tot)}</small>` : ''}</span><b class="num">${eur(all.tot)}</b></div>
@@ -6033,12 +6037,15 @@ function gsSugg(w) {
   const q = norm(w._gs.q).trim(), L = gsItems(w._gs.s).filter(i => i.st === 0 && (!q || norm(i.n).includes(q))).sort((a, b) => (b.lb || '').localeCompare(a.lb || '') || a.n.localeCompare(b.n)).slice(0, q ? 8 : 10);
   box.innerHTML = L.length ? `<div class="m" style="font-size:12px;margin:2px 2px 6px">${q ? 'Già conosciuti' : 'Compri di solito'}</div><div class="gs-chips">${L.map(i => `<button class="chipbtn" data-act="gs-re" data-id="${esc(i.id)}">＋ ${esc(i.n)}${i.p != null ? ' · ' + eur(i.p) : ''}</button>`).join('')}</div>` : '';
 }
+// dove finisce un prodotto aggiunto: scelta dell'utente, altrimenti nel carrello se la spesa è in corso
+function gsDest(w) { const v = +(w && w._gs && w._gs.dest) || +lsGet('future_gs_dest') || 0; if (v === 1 || v === 2) return v; return w && w._gs && gsItems(w._gs.s).some(i => i.st === 2) ? 2 : 1; }
 async function gsAddTyped(w) {
   const inp = $('#gs-q', w), n = (inp ? inp.value : '').trim(); if (!n) { toast('Scrivi il nome del prodotto'); if (inp) inp.focus(); return; }
   const s = gsStore(w._gs.s); if (!s) return;
   const ex = gsItems(s.id).find(i => norm(i.n).trim() === norm(n));
-  if (ex) { if (ex.st === 0) await gsPut(ex.id, Object.assign({}, ex, {st: 1, q: 1})); else toast(`${ex.n} è già in lista`); }
-  else await gsPut('i_' + newId(), {t: 'i', s: s.id, n: n.slice(0, 60), q: 1, u: 'pz', p: null, st: 1});
+  const dst = gsDest(w);
+  if (ex) { if (ex.st === 2 && dst === 2) { await gsPut(ex.id, Object.assign({}, ex, {q: r2(ex.q + 1)})); toast(`${ex.n}: ${gsQty(Object.assign({}, ex, {q: r2(ex.q + 1)}))} nel carrello`); } else if (ex.st !== dst) await gsPut(ex.id, Object.assign({}, ex, {st: dst, q: ex.st === 0 ? 1 : ex.q})); else toast(`${ex.n} è già in lista`); }
+  else await gsPut('i_' + newId(), {t: 'i', s: s.id, n: n.slice(0, 60), q: 1, u: 'pz', p: null, st: dst});
   w._gs.q = ''; if (inp) { inp.value = ''; inp.focus(); } gsDraw(w, true);
 }
 
@@ -6390,7 +6397,7 @@ Object.assign(ACT, {
   'gs-store-save': el => gsStoreSave(el),
   'gs-store-del': el => gsStoreDel(el.dataset.id),
   'gs-add': el => gsAddTyped(el.closest('.wrap')),
-  'gs-re': async el => { const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; await gsPut(i.id, Object.assign({}, i, {st: 1, q: i.q || 1})); const w = el.closest('.wrap'); if (w && w._gs) { w._gs.q = ''; const q = $('#gs-q', w); if (q) q.value = ''; gsDraw(w, true); } },
+  'gs-re': async el => { const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; await gsPut(i.id, Object.assign({}, i, {st: gsDest(el.closest('.wrap')), q: i.q || 1})); const w = el.closest('.wrap'); if (w && w._gs) { w._gs.q = ''; const q = $('#gs-q', w); if (q) q.value = ''; gsDraw(w, true); } },
   'gs-tog': async el => { const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; buzz(8); await gsPut(i.id, Object.assign({}, i, {st: i.st === 2 ? 1 : 2})); },
   'gs-item': el => openGsItem(el.dataset.id),
   'gs-price': el => openGsItem(el.dataset.id, true),
@@ -6409,6 +6416,14 @@ Object.assign(ACT, {
   'gs-qr': el => gsQr(el.dataset.id),
   'gs-qr-open': el => { const s = gsStore(el.dataset.id); if (s && s.qr && /^https?:\/\//i.test(s.qr.u)) window.open(s.qr.u, '_blank', 'noopener'); },
   'gs-finish': el => openGsFinish(el.dataset.id),
+  'gs-dest': el => { const w = el.closest('.wrap'); if (!w || !w._gs) return; w._gs.dest = +el.dataset.v; lsSet('future_gs_dest', el.dataset.v); gsDraw(w, true); const q = $('#gs-q', w); if (q) q.focus(); },
+  'gs-qd': async el => {
+    const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return;
+    const step = i.u === 'pz' ? 1 : i.u === 'g' ? 50 : 0.1, nq = r2(i.q + step * (+el.dataset.d)); buzz(6);
+    if (nq > 0.0001) { await gsPut(i.id, Object.assign({}, i, {q: nq})); return; }
+    if (i.st === 2) { await gsPut(i.id, Object.assign({}, i, {st: 1})); toast(`${i.n} tolto dal carrello`); return; }
+    if (await confirmSheet(`Togliere ${esc(i.n)} dalla lista?`, 'Resta tra i prodotti conosciuti con il suo prezzo: lo rimetti con un tocco.', 'Togli')) await gsPut(i.id, Object.assign({}, i, {st: 0}));
+  },
   'gs-redo': async el => { const n = await gsRedo(el.dataset.id); toast(n ? `${n} ${n === 1 ? 'prodotto rimesso' : 'prodotti rimessi'} in lista` : 'Già tutto in lista'); const w = el.closest('.wrap'); if (w && w._gt) setTimeout(() => closeSheet(w), 500); },
   'gs-redo1': async el => { const n = await gsRedo(el.dataset.id, el.dataset.n); if (n) toast(`${el.dataset.n} rimesso in lista`); },
   'gs-trip': el => openGsTrip(el.dataset.id),
