@@ -6177,8 +6177,15 @@ function gsDraw(w, force) {
 }
 function gsSugg(w) {
   const box = $('#gs-sugg', w); if (!box) return;
-  const q = norm(w._gs.q).trim(), L = gsItems(w._gs.s).filter(i => i.st === 0 && (!q || norm(i.n).includes(q))).sort((a, b) => (b.lb || '').localeCompare(a.lb || '') || a.n.localeCompare(b.n)).slice(0, q ? 8 : 10);
-  box.innerHTML = L.length ? `<div class="m" style="font-size:12px;margin:2px 2px 6px">${q ? 'Già conosciuti' : 'Compri di solito'}</div><div class="gs-chips">${L.map(i => `<button class="chipbtn" data-act="gs-re" data-id="${esc(i.id)}">＋ ${esc(i.n)}${i.p != null ? ' · ' + eur(i.p) : ''}</button>`).join('')}</div>` : '';
+  const sid = w._gs.s, q = norm(w._gs.q).trim(), mine = gsItems(sid), hit = i => !q || norm(i.n).includes(q);
+  const own = mine.filter(i => i.st === 0 && hit(i)).sort((a, b) => (b.lb || '').localeCompare(a.lb || '') || a.n.localeCompare(b.n));
+  // prodotti che compri negli altri negozi e che qui non ci sono ancora: stesso nome, senza prezzo finché non lo metti
+  const other = []; for (const i of gsAll().filter(x => x.t === 'i' && x.s !== sid && hit(x)).sort((a, b) => (b.lb || b.pd || '').localeCompare(a.lb || a.pd || ''))) {
+    if (mine.some(m => gsSameName(m.n, i.n)) || other.some(o => gsSameName(o.n, i.n))) continue; other.push(i);
+  }
+  const A = own.slice(0, q ? 8 : 10), B = other.slice(0, q ? 8 : 14);
+  box.innerHTML = (A.length ? `<div class="m" style="font-size:12px;margin:2px 2px 6px">${q ? 'Già conosciuti qui' : 'Compri di solito'}</div><div class="gs-chips">${A.map(i => `<button class="chipbtn" data-act="gs-re" data-id="${esc(i.id)}">＋ ${esc(i.n)}${i.p != null ? ' · ' + eur(i.p) : ''}</button>`).join('')}</div>` : '')
+    + (B.length ? `<div class="m" style="font-size:12px;margin:${A.length ? '10px' : '2px'} 2px 6px">Compri negli altri negozi</div><div class="gs-chips">${B.map(i => `<button class="chipbtn" data-act="gs-re-x" data-id="${esc(i.id)}">＋ ${esc(i.n)}${i.p != null ? ` · <span class="m">${esc((gsStore(i.s) || {}).n || '')} ${eur(i.p)}</span>` : ''}</button>`).join('')}</div>` : '');
 }
 // dove finisce un prodotto aggiunto: scelta dell'utente, altrimenti nel carrello se la spesa è in corso
 function gsDest(w) { const v = +(w && w._gs && w._gs.dest) || +lsGet('future_gs_dest') || 0; if (v === 1 || v === 2) return v; return w && w._gs && gsItems(w._gs.s).some(i => i.st === 2) ? 2 : 1; }
@@ -6728,6 +6735,9 @@ Object.assign(ACT, {
   'gs-qr-open': el => { const s = gsStore(el.dataset.id); if (s && s.qr && /^https?:\/\//i.test(s.qr.u)) window.open(s.qr.u, '_blank', 'noopener'); },
   'gs-finish': el => openGsFinish(el.dataset.id),
   'gs-cmp': el => openGsCmp(el.dataset.id),
+  'gs-re-x': async el => { const w = el.closest('.wrap'), x = gsAll().find(y => y.id === el.dataset.id); if (!w || !w._gs || !x) return;
+    const nid = 'i_' + newId(); await gsPut(nid, {t: 'i', s: w._gs.s, n: x.n, q: x.q || 1, u: x.u, pk: x.pk, nb: x.nb, rc: x.rc, p: null, st: gsDest(w)});
+    w._gs.q = ''; const q = $('#gs-q', w); if (q) q.value = ''; gsDraw(w, true); const it = gsAll().find(y => y.id === nid); if (it) setTimeout(() => gsCmpNote(it), 300); },
   'gs-where': el => openGsWhere(el.dataset.id),
   'gs-where-mv': el => gsWhereMove(el.dataset.id),
   'gs-mv': async el => { const i = gsAll().find(x => x.id === el.dataset.id), x = gsAll().find(y => y.id === el.dataset.to); if (!i || !x) return;
