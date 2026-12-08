@@ -440,6 +440,13 @@
     } catch (e) { return {ok: false, sent: 0}; }
   }
 
+  async function invoke(name, body) {
+    if (!sb) throw new Error('serve l\u2019accesso a Future');
+    const {data, error} = await sb.functions.invoke(name, {body});
+    if (error) { let msg = error.message || 'errore'; try { const j = await error.context.json(); msg = j.error || msg; } catch (e) {} throw new Error(msg); }
+    return data;
+  }
+
   /* ---------- backup automatici (uno a settimana, tenuti gli ultimi 8) ---------- */
   async function autoBackup(force) {
     if (!sb || !spaceId || !navigator.onLine) return {ok: false};
@@ -489,7 +496,7 @@
     connect, logout, info, onMembers: cb => memberL.add(cb),
     createInvite, unlinkPartner, useCode, rename, resetSpace,
     autoBackup, listBackups, restoreBackup, quickToken, newQuickToken, flushQueue, pending: () => readQ().length, onQueue: cb => qL.add(cb), isOffline: () => offlineStart && !navigator.onLine,
-    pushState, enablePush, notify, isIOS, standalone,
+    pushState, enablePush, notify, invoke, isIOS, standalone,
     enabled: () => !!CFG.SUPABASE_URL, email: () => (session && session.user.email) || ''
   };
 })();
