@@ -687,6 +687,7 @@ details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 .gs-row.on .gs-step b{color:var(--text)}.gs-dest{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07);font-size:12.5px}.gs-dest+.gs-add{border-top:0;padding-top:0}.gs-dest .chip{padding:6px 11px;font-size:12.5px}
 #gi-ocr .chipbtn.on{background:var(--green);color:#04130c;border-color:var(--green)}
 .gs-bp{margin-top:10px;cursor:pointer;padding:12px 14px!important}.gs-bp b{font-weight:800}.gs-bpt{font-size:13px;margin-top:4px;color:var(--muted)}
+.gs-nb{font-size:11px;letter-spacing:-2px;margin-right:2px}
 .gs-lr{display:flex;align-items:center;gap:8px;flex:none}.gs-in{width:34px;min-width:34px;height:30px;padding:0;display:grid;place-items:center;font-weight:800;font-size:15px}.gs-last{padding:6px 14px 12px!important}.gs-lasts{display:none}@media (min-width:1100px){.gs-lastm{display:none}.gs-lasts{display:block}.gs-lasts .h-label{margin-top:0!important}}
 .gs-home{display:flex;align-items:center;gap:12px;padding:14px 16px!important;cursor:pointer}
 .gs-chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -5911,11 +5912,11 @@ function normShop(id, x) {
       qr: x.qr && x.qr.u ? {u: String(x.qr.u).slice(0, 2000), d: String(x.qr.d || '')} : null});
   }
   if (t === 't') return Object.assign(base, {s: String(x.s || ''), d: /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : today(), est: r2(x.est), paid: r2(x.paid), tx: Array.isArray(x.tx) ? x.tx.map(String) : [],
-    items: Array.isArray(x.items) ? x.items.slice(0, 200).map(i => ({n: String(i.n || ''), q: +i.q || 1, u: String(i.u || 'pz'), p: i.p == null || i.p === '' ? null : r2(i.p), pk: Math.max(1, Math.round(+i.pk) || 1)})) : [], noP: +x.noP || 0, qr: String(x.qr || '').slice(0, 2000)});
+    items: Array.isArray(x.items) ? x.items.slice(0, 200).map(i => ({n: String(i.n || ''), q: +i.q || 1, u: String(i.u || 'pz'), p: i.p == null || i.p === '' ? null : r2(i.p), pk: Math.max(1, Math.round(+i.pk) || 1), nb: !!i.nb})) : [], noP: +x.noP || 0, qr: String(x.qr || '').slice(0, 2000)});
   return Object.assign(base, {s: String(x.s || ''), n: String(x.n || 'Prodotto'), q: Math.max(0.001, +x.q || 1), u: GS_UNITS.some(u => u[0] === x.u) ? x.u : 'pz',
     p: x.p == null || x.p === '' || !isFinite(+x.p) ? null : Math.max(0, r2(x.p)), pd: /^\d{4}-\d{2}-\d{2}$/.test(x.pd) ? x.pd : '',
     ph: Array.isArray(x.ph) ? x.ph.filter(h => h && isFinite(+h.p)).slice(-8).map(h => ({p: r2(h.p), d: String(h.d || '')})) : [],
-    st: [0, 1, 2].includes(+x.st) ? +x.st : 1, lb: String(x.lb || ''), pk: Math.max(1, Math.min(999, Math.round(+x.pk) || 1))});
+    st: [0, 1, 2].includes(+x.st) ? +x.st : 1, lb: String(x.lb || ''), pk: Math.max(1, Math.min(999, Math.round(+x.pk) || 1)), nb: !!x.nb});
 }
 const gsAll = () => ((D() && D().shop) || []);
 const gsStores = () => gsAll().filter(x => x.t === 's').sort((a, b) => (a.ord - b.ord) || a.n.localeCompare(b.n));
@@ -5949,7 +5950,7 @@ async function gsRedo(tid, name) {
   for (const r of gsTripRows(t)) {
     if ((name != null && r.x.n !== name) || r.inList) continue;
     const ok = r.it ? await gsPut(r.it.id, Object.assign({}, r.it, {st: 1, q: r.x.q, u: r.x.u}))
-      : await gsPut('i_' + newId(), {t: 'i', s: t.s, n: r.x.n, q: r.x.q, u: r.x.u, pk: r.x.pk, p: r.x.p, pd: r.x.p != null ? t.d : '', st: 1});
+      : await gsPut('i_' + newId(), {t: 'i', s: t.s, n: r.x.n, q: r.x.q, u: r.x.u, pk: r.x.pk, nb: r.x.nb, p: r.x.p, pd: r.x.p != null ? t.d : '', st: 1});
     if (ok === false) break; n++;
   }
   return n;
@@ -5978,14 +5979,19 @@ function gsBpCalc(T, b) {
   const next = n < b.max && card > 0.004 ? r2((n + 1) * b.v - T) : 0;
   return {n, used: r2(n * b.v), card, next, full: n >= b.max};
 }
+function gsBpSplit(sid, sts) {
+  const L = gsItems(sid).filter(i => sts.includes(i.st)); let ok = 0, no = 0, noP = 0, nNo = 0;
+  for (const i of L) { const v = gsLine(i); if (v == null) { noP++; continue; } if (i.nb) { no += v; nNo++; } else ok += v; }
+  return {tot: r2(ok + no), ok: r2(ok), no: r2(no), nNo, noP};
+}
 function gsBpHTML(t, cart) {
   const b = gsBp(); if (!b.on || !(t.tot > 0)) return '';
-  const c = gsBpCalc(t.tot, b);
-  const tip = c.card < 0.005 ? `<span class="g">Perfetto: paghi tutto con i buoni, carta 0,00 €</span>`
+  const c = gsBpCalc(t.ok, b), card = r2(c.card + t.no);
+  const tip = c.card < 0.005 ? (t.no > 0 ? `<span class="g">Buoni al completo per i prodotti che li accettano</span>` : `<span class="g">Perfetto: paghi tutto con i buoni, carta 0,00 €</span>`)
     : c.full ? `Hai già raggiunto ${b.max} buoni: il resto va con la carta`
-    : `<span class="g">Aggiungi ${eur(c.next)}</span> e usi ${c.n + 1} ${c.n + 1 === 1 ? 'buono' : 'buoni'}: carta 0,00 €`;
-  return `<div class="card tight gs-bp" data-act="gs-bp-set"><div class="gs-bl"><span class="ell">🎫 <b>${c.n}</b> ${c.n === 1 ? 'buono' : 'buoni'} (${eur(c.used)})${c.card > 0.004 ? ` + carta <b>${eur(c.card)}</b>` : ''}</span><span class="m" style="font-size:12px;white-space:nowrap">${cart ? 'carrello' : 'lista'} ⚙︎</span></div>
-    <div class="gs-bpt ell">${tip}${t.noP ? ` <small class="a">· ${t.noP} senza prezzo</small>` : ''}</div></div>`;
+    : (t.no > 0 ? `<span class="g">Aggiungi ${eur(c.next)}</span> di prodotti da buoni → ${c.n + 1} ${c.n + 1 === 1 ? 'buono' : 'buoni'}` : `<span class="g">Aggiungi ${eur(c.next)}</span> e usi ${c.n + 1} ${c.n + 1 === 1 ? 'buono' : 'buoni'}: carta 0,00 €`);
+  return `<div class="card tight gs-bp" data-act="gs-bp-set"><div class="gs-bl"><span class="ell">🎫 <b>${c.n}</b> ${c.n === 1 ? 'buono' : 'buoni'} (${eur(c.used)})${card > 0.004 ? ` + carta <b>${eur(card)}</b>` : ''}</span><span class="m" style="font-size:15px" aria-label="Impostazioni buoni">⚙︎</span></div>
+    <div class="gs-bpt ell">${cart ? '' : 'Lista: '}${tip}${t.noP ? ` <small class="a">· ${t.noP} senza prezzo</small>` : ''}</div>${t.nNo ? `<div class="gs-bpt ell">🚫 Fuori buoni ${eur(t.no)}: sempre con la carta</div>` : ''}</div>`;
 }
 function openGsBp() {
   const b = gsBp();
@@ -6007,7 +6013,7 @@ function openShop(sid) {
   gsDraw(w, true);
   return w;
 }
-function gsSig(sid) { return JSON.stringify([gsStores().map(s => [s.id, s.n, s.c, !!s.card, s.qr && s.qr.u]), gsItems(sid).map(i => [i.id, i.n, i.q, i.u, i.p, i.st, i.pd]), gsTrips(sid).slice(0, 3).map(t => [t.id, t.items.length]), S.ym, renderSeq > 0 ? catStats(curYM()).map(b => b.left).join() : '']); }
+function gsSig(sid) { return JSON.stringify([gsStores().map(s => [s.id, s.n, s.c, !!s.card, s.qr && s.qr.u]), gsItems(sid).map(i => [i.id, i.n, i.q, i.u, i.p, i.st, i.pd, i.pk, i.nb]), lsGet('future_gs_bp'), gsTrips(sid).slice(0, 3).map(t => [t.id, t.items.length]), S.ym, renderSeq > 0 ? catStats(curYM()).map(b => b.left).join() : '']); }
 function gsDraw(w, force) {
   if (!w.isConnected) return;
   const st = w._gs; if (!gsStore(st.s)) st.s = gsCurId(w);
@@ -6029,7 +6035,7 @@ function gsDraw(w, force) {
   const pct = b && b.eff > 0 ? Math.max(0, Math.min(100, (b.spent + (b.pend || 0)) / b.eff * 100)) : 0, lp = b && b.eff > 0 ? Math.max(0, Math.min(100 - pct, all.tot / b.eff * 100)) : 0;
   const row = i => { const ln = gsLine(i), prev = i.ph.length ? i.ph[i.ph.length - 1] : null, up = prev && i.p != null && Math.abs(prev.p - i.p) > 0.004;
     return `<div class="gs-row ${i.st === 2 ? 'on' : ''}"><button class="gs-ck" data-act="gs-tog" data-id="${esc(i.id)}" aria-label="${i.st === 2 ? 'Togli dal carrello' : 'Metti nel carrello'}: ${esc(i.n)}">${i.st === 2 ? '✓' : ''}</button>
-      <div class="gs-mid" data-act="gs-item" data-id="${esc(i.id)}"><div class="gs-n ell">${esc(i.n)}</div><div class="gs-s"><span class="gs-step"><button data-act="gs-qd" data-d="-1" data-id="${esc(i.id)}" aria-label="Uno in meno">−</button><b>${gsQty(i)}</b><button data-act="gs-qd" data-d="1" data-id="${esc(i.id)}" aria-label="Uno in più">+</button></span><span class="ell">${i.p == null ? '<span class="a">senza prezzo</span>' : `× ${gsPer(i)}${i.pk > 1 && i.u === 'pz' ? ` · ${i.pk} pz, ${eur(r2(i.p / i.pk))} l\u2019uno` : ''}${up ? ` · <span class="${i.p > prev.p ? 'a' : 'g'}">era ${eur(prev.p)}</span>` : i.pk > 1 ? '' : i.pd ? ' · del ' + dm(i.pd) : ''}`}</span></div></div>
+      <div class="gs-mid" data-act="gs-item" data-id="${esc(i.id)}"><div class="gs-n ell">${i.nb ? '<span class="gs-nb" title="Fuori buoni pasto">🚫🎫</span> ' : ''}${esc(i.n)}</div><div class="gs-s"><span class="gs-step"><button data-act="gs-qd" data-d="-1" data-id="${esc(i.id)}" aria-label="Uno in meno">−</button><b>${gsQty(i)}</b><button data-act="gs-qd" data-d="1" data-id="${esc(i.id)}" aria-label="Uno in più">+</button></span><span class="ell">${i.p == null ? '<span class="a">senza prezzo</span>' : `× ${gsPer(i)}${i.pk > 1 && i.u === 'pz' ? ` · ${i.pk} pz, ${eur(r2(i.p / i.pk))} l\u2019uno` : ''}${up ? ` · <span class="${i.p > prev.p ? 'a' : 'g'}">era ${eur(prev.p)}</span>` : i.pk > 1 ? '' : i.pd ? ' · del ' + dm(i.pd) : ''}`}</span></div></div>
       ${ln == null ? `<button class="chipbtn gs-pbtn" data-act="gs-price" data-id="${esc(i.id)}">📷 Prezzo</button>` : `<b class="num gs-v" data-act="gs-item" data-id="${esc(i.id)}">${eur(ln)}</b>`}</div>`; };
   const trips = gsTrips(s.id).slice(0, 3), last = gsTrips(s.id).find(t => t.items.length), lastH = last ? gsLastHTML(last, !all.n) : '';
   const others = stores.filter(x => x.id !== s.id && gsItems(x.id).some(i => i.st > 0));
@@ -6050,7 +6056,7 @@ function gsDraw(w, force) {
         <div class="gs-sugg" id="gs-sugg"></div>
       </div>
       <div class="gs-tot"><span class="ell">Totale lista${inC.n ? ` <small class="m">· nel carrello ${eur(inC.tot)}</small>` : ''}</span><b class="num">${eur(all.tot)}</b></div>
-      ${gsBpHTML(inC.n ? inC : all, !!inC.n)}
+      ${gsBpHTML(gsBpSplit(s.id, inC.n ? [2] : [1, 2]), !!inC.n)}
       ${cart.length ? `<button class="btn primary" data-act="gs-finish" data-id="${esc(s.id)}">✅ Ho finito la spesa</button>` : ''}
       ${all.n && lastH ? `<div class="gs-lastm">${lastH}</div>` : ''}
       ${others.length ? `<p class="ss" style="margin:10px 4px 0">Anche in lista: ${others.map(x => `<span class="lnk" data-act="gs-store" data-id="${esc(x.id)}">${esc(x.n)}</span>`).join(', ')}</p>` : ''}
@@ -6090,6 +6096,7 @@ function openGsItem(id, readPrice) {
     <label class="fld"><span id="gi-pl">${i.u === 'pz' ? (i.pk > 1 ? 'Prezzo della confezione' : 'Prezzo a pezzo') : 'Prezzo al ' + i.u}</span><div class="amtin sm"><input id="gi-p" inputmode="decimal" placeholder="0,00" value="${i.p == null ? '' : String(i.p).replace('.', ',')}"><b>€</b></div></label>
     <button class="btn" data-act="gs-ocr">📷 Leggi il prezzo dal cartellino</button>
     <p class="ss" id="gi-ocr" style="margin:8px 4px 0">Fotografa il cartellino sullo scaffale: leggo il prezzo sul telefono, senza servizi esterni.</p>
+    <label class="gf-tx" style="margin-top:6px"><input type="checkbox" id="gi-nb" ${i.nb ? 'checked' : ''}><span>🚫 Non si paga con i buoni pasto <small class="m">· shampoo, detersivi, alcolici…</small></span></label>
     <label class="fld" style="margin-top:12px"><span>Negozio</span><select id="gi-s">${gsStores().map(x => `<option value="${esc(x.id)}" ${x.id === i.s ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select></label>
     ${hist.length ? `<div class="h-label" style="margin:4px 4px 6px">Prezzi di prima</div><div class="card tight">${hist.map(h => `<div class="gs-trip"><span>${h.d ? dateShort(h.d) : '—'}</span><b class="num">${eur(h.p)}</b></div>`).join('')}</div>` : ''}
     <div id="gi-tot" class="gs-tot" style="margin-top:6px"></div>
@@ -6112,7 +6119,7 @@ async function gsItemSave(w, id) {
   if (!n) { toast('Scrivi il nome'); return; }
   if (!(q > 0)) { toast('Scrivi la quantità'); return; }
   if (pv && (isNaN(p) || p < 0)) { toast('Prezzo non valido'); return; }
-  const d = Object.assign({}, i, {n: n.slice(0, 60), q, u: $('#gi-u', w).value, s: $('#gi-s', w).value || i.s, pk: Math.max(1, Math.round(+$('#gi-pk', w).value) || 1)});
+  const d = Object.assign({}, i, {n: n.slice(0, 60), q, u: $('#gi-u', w).value, s: $('#gi-s', w).value || i.s, pk: Math.max(1, Math.round(+$('#gi-pk', w).value) || 1), nb: $('#gi-nb', w).checked});
   if (p !== i.p) { if (i.p != null && p != null) d.ph = i.ph.concat({p: i.p, d: i.pd}).slice(-8); d.p = p; d.pd = p == null ? '' : today(); }
   if (await gsPut(id, d) === false) return; closeSheet(w); toast('Salvato');
 }
@@ -6327,7 +6334,7 @@ async function gfGo(w) {
     if (await gsPut(i.id, d) === false) return;
   }
   await gsPut('t_' + newId(), {t: 't', s: c.s.id, d: today(), est: c.est, paid: c.paid, tx: c.picked.map(t => t.id), noP: c.noP, qr: c.s.qr && c.s.qr.d === today() ? c.s.qr.u : '',
-    items: c.cart.map(i => ({n: i.n, q: i.q, u: i.u, pk: i.pk, p: g.pr[i.id] ? parseAmt(g.pr[i.id]) : i.p}))});
+    items: c.cart.map(i => ({n: i.n, q: i.q, u: i.u, pk: i.pk, nb: i.nb, p: g.pr[i.id] ? parseAmt(g.pr[i.id]) : i.p}))});
   buzz([15, 30, 15]); closeSheet(w);
   toast(c.picked.length ? `Spesa chiusa · pagato ${eur(c.paid)} · stima ${eur(c.est)}` : 'Spesa chiusa · ricordati di registrare il pagamento');
 }
