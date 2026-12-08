@@ -682,6 +682,7 @@ details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 @media print{body.printing-report>*:not(#sheets){display:none!important}body.printing-report #sheets .wrap:not(:last-child){display:none}body.printing-report .bd,body.printing-report .grab,body.printing-report .x,body.printing-report .row2{display:none!important}body.printing-report .sheet{position:static!important;transform:none!important;max-height:none!important;overflow:visible!important;background:#fff!important;color:#111!important;box-shadow:none!important}body.printing-report #sheets .wrap{position:static!important}body.printing-report .card,body.printing-report .vrule{background:#f4f4f6!important;color:#111!important;border-color:#ddd!important}}
 @keyframes dnfade{from{opacity:0}to{opacity:1}}
 /* lista della spesa e carte fedeltà */
+.gs-lr{display:flex;align-items:center;gap:8px;flex:none}.gs-in{width:34px;min-width:34px;height:30px;padding:0;display:grid;place-items:center;font-weight:800;font-size:15px}.gs-last{padding:6px 14px 12px!important}.gs-lasts{display:none}@media (min-width:1100px){.gs-lastm{display:none}.gs-lasts{display:block}.gs-lasts .h-label{margin-top:0!important}}
 .gs-home{display:flex;align-items:center;gap:12px;padding:14px 16px!important;cursor:pointer}
 .gs-chips{display:flex;flex-wrap:wrap;gap:6px}
 .gs-chips .chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.gs-chips .chip small{opacity:.7;font-weight:700}
@@ -5933,6 +5934,38 @@ function shopHomeHTML() {
   return `<div class="card stag gs-home" style="--i:3" data-act="gs-open"><div class="bico" style="--c:#5BD67A">🛒</div><div style="min-width:0;flex:1"><div class="ell" style="font-weight:700;font-size:15.5px">Lista della spesa</div><div class="ell m" style="font-size:12.5px;margin-top:2px">${esc(sub)}</div></div>${tot > 0 ? `<b class="num" style="white-space:nowrap">${eur(tot)}</b>` : ''}<span class="chev" style="color:var(--muted);font-size:22px">›</span></div>`;
 }
 
+/* ---- ultima spesa: cosa hai comprato l'ultima volta, con i prezzi di oggi ---- */
+function gsTripRows(t) {
+  return t.items.map(x => { const it = gsItems(t.s).find(i => norm(i.n).trim() === norm(x.n).trim()), p = it && it.p != null ? it.p : x.p;
+    return {x, it, p, line: p == null ? null : r2(p * x.q), inList: !!(it && it.st > 0)}; });
+}
+async function gsRedo(tid, name) {
+  const t = gsAll().find(x => x.id === tid && x.t === 't'); if (!t) return 0; let n = 0;
+  for (const r of gsTripRows(t)) {
+    if ((name != null && r.x.n !== name) || r.inList) continue;
+    const ok = r.it ? await gsPut(r.it.id, Object.assign({}, r.it, {st: 1, q: r.x.q, u: r.x.u}))
+      : await gsPut('i_' + newId(), {t: 'i', s: t.s, n: r.x.n, q: r.x.q, u: r.x.u, p: r.x.p, pd: r.x.p != null ? t.d : '', st: 1});
+    if (ok === false) break; n++;
+  }
+  return n;
+}
+function gsLastHTML(t, big, trip) {
+  const R = gsTripRows(t), est = r2(R.reduce((a, r) => a + (r.line || 0), 0)), noP = R.filter(r => r.line == null).length, miss = R.filter(r => !r.inList).length;
+  return `<div class="h-label" style="margin:${big ? '4px' : '14px'} 4px 6px">${trip ? 'Cosa hai comprato' : `🔁 Ultima spesa · ${dm(t.d)}${t.paid ? ' · pagato ' + eur(t.paid) : ''}`}</div><div class="card tight gs-last">
+    ${R.map(r => `<div class="gs-trip"><span class="ell">${esc(r.x.n)} <small class="m">· ${gsQty({q: r.x.q, u: r.x.u})}</small></span><span class="gs-lr">${r.line == null ? '<small class="a">senza prezzo</small>' : `<b class="num">${eur(r.line)}</b>`}${r.inList ? '<span class="gs-in g" aria-label="Già in lista">✓</span>' : `<button class="chipbtn gs-in" data-act="gs-redo1" data-id="${esc(t.id)}" data-n="${esc(r.x.n)}" aria-label="Rimetti in lista ${esc(r.x.n)}">＋</button>`}</span></div>`).join('')}
+    <div class="gs-tot" style="margin:8px 2px 0;font-size:14px"><span class="ell">Con i prezzi di oggi${noP ? ` <small class="a">· ${noP} senza prezzo</small>` : ''}</span><b class="num" style="font-size:16px">${eur(est)}</b></div>
+    ${miss ? `<button class="btn ${big ? 'primary' : ''}" style="margin-top:10px" data-act="gs-redo" data-id="${esc(t.id)}">🔁 Rimetti ${miss === R.length ? 'tutto' : 'gli altri ' + miss} in lista</button>` : '<div class="gs-empty" style="padding-bottom:2px">Tutto già in lista ✓</div>'}</div>`;
+}
+function openGsTrip(tid) {
+  const t = gsAll().find(x => x.id === tid && x.t === 't'); if (!t) return;
+  const s = gsStore(t.s) || {n: 'Negozio'};
+  const w = openSheet(`<h3 class="sh-title">🧾 ${esc(s.n)} · ${dateShort(t.d)}</h3><p class="sh-sub">${t.paid ? `Pagato ${eur(t.paid)}` : 'Pagamento non collegato'}${t.est ? ` · stima del carrello ${eur(t.est)}` : ''}</p>
+    <div id="gt-body">${t.items.length ? gsLastHTML(t, true, 1) : '<div class="gs-empty">Questa spesa non ha l\u2019elenco dei prodotti.</div>'}</div>
+    ${t.qr ? `<button class="btn" data-act="gs-trip-qr" data-id="${esc(t.id)}">Apri lo scontrino</button>` : ''}`);
+  w._gt = tid; w._gsDraw = () => { const b = $('#gt-body', w), x = gsAll().find(y => y.id === tid); if (b && x && x.items.length) { const h = gsLastHTML(x, true, 1); if (b.innerHTML !== h) b.innerHTML = h; } };
+  return w;
+}
+
 /* ---- la lista ---- */
 function openShop(sid) {
   const w = openSheet('<div class="gs" id="gs-body"></div>');
@@ -5943,7 +5976,7 @@ function openShop(sid) {
   gsDraw(w, true);
   return w;
 }
-function gsSig(sid) { return JSON.stringify([gsStores().map(s => [s.id, s.n, s.c, !!s.card, s.qr && s.qr.u]), gsItems(sid).map(i => [i.id, i.n, i.q, i.u, i.p, i.st, i.pd]), gsTrips(sid).slice(0, 3).map(t => t.id), S.ym, renderSeq > 0 ? catStats(curYM()).map(b => b.left).join() : '']); }
+function gsSig(sid) { return JSON.stringify([gsStores().map(s => [s.id, s.n, s.c, !!s.card, s.qr && s.qr.u]), gsItems(sid).map(i => [i.id, i.n, i.q, i.u, i.p, i.st, i.pd]), gsTrips(sid).slice(0, 3).map(t => [t.id, t.items.length]), S.ym, renderSeq > 0 ? catStats(curYM()).map(b => b.left).join() : '']); }
 function gsDraw(w, force) {
   if (!w.isConnected) return;
   const st = w._gs; if (!gsStore(st.s)) st.s = gsCurId(w);
@@ -5967,7 +6000,7 @@ function gsDraw(w, force) {
     return `<div class="gs-row ${i.st === 2 ? 'on' : ''}"><button class="gs-ck" data-act="gs-tog" data-id="${esc(i.id)}" aria-label="${i.st === 2 ? 'Togli dal carrello' : 'Metti nel carrello'}: ${esc(i.n)}">${i.st === 2 ? '✓' : ''}</button>
       <div class="gs-mid" data-act="gs-item" data-id="${esc(i.id)}"><div class="gs-n ell">${esc(i.n)}</div><div class="gs-s ell">${i.p == null ? `${gsQty(i)} · <span class="a">prezzo da inserire</span>` : `${gsQty(i)} × ${gsPer(i)}${i.pd ? ' · del ' + dm(i.pd) : ''}${up ? ` · <span class="${i.p > prev.p ? 'a' : 'g'}">era ${eur(prev.p)}</span>` : ''}`}</div></div>
       ${ln == null ? `<button class="chipbtn gs-pbtn" data-act="gs-price" data-id="${esc(i.id)}">📷 Prezzo</button>` : `<b class="num gs-v" data-act="gs-item" data-id="${esc(i.id)}">${eur(ln)}</b>`}</div>`; };
-  const trips = gsTrips(s.id).slice(0, 3);
+  const trips = gsTrips(s.id).slice(0, 3), last = gsTrips(s.id).find(t => t.items.length), lastH = last ? gsLastHTML(last, !all.n) : '';
   const others = stores.filter(x => x.id !== s.id && gsItems(x.id).some(i => i.st > 0));
   body.innerHTML = `<h3 class="sh-title">🛒 Lista della spesa</h3>
     <div class="gs-grid"><div class="gs-side">
@@ -5978,7 +6011,7 @@ function gsDraw(w, force) {
       ${b ? `<div class="card tight gs-bud"><div class="gs-bl"><span class="m ell">${esc(b.e)} ${esc(b.n)}: restano</span><b class="num ${left < 0 ? 'r' : 'g'}">${left < 0 ? '−' + eur(-left) : eur(left)}</b></div>
         <div class="bar" style="margin:8px 0 6px"><i style="width:${pct}%;background:var(--green)"></i>${lp > 0 ? `<i class="pd" style="width:${lp}%;background:var(--amber)"></i>` : ''}</div>
         <div class="gs-bl" style="font-size:12.5px"><span class="m ell">Questa lista ${eur(all.tot)}${all.noP ? ` · ${all.noP} senza prezzo` : ''}</span><span class="num ${after < 0 ? 'r' : 'g'}" style="white-space:nowrap">dopo ${after < 0 ? '−' + eur(-after) : eur(after)}</span></div></div>` : ''}
-      <div class="card tight gs-list">
+      ${!all.n && lastH ? `<div class="gs-lastm">${lastH}</div>` : ''}<div class="card tight gs-list">
         <div class="h-label gs-h">Da prendere${need.length ? ` · ${need.length}` : ''}</div>${need.map(row).join('') || '<div class="gs-empty">Niente da prendere qui</div>'}
         ${cart.length ? `<div class="h-label gs-h" style="margin-top:6px">Nel carrello · ${cart.length}</div>${cart.map(row).join('')}` : ''}
         <div class="gs-add"><input id="gs-q" placeholder="Aggiungi prodotto" autocomplete="off" enterkeyhint="done" value="${esc(st.q)}"><button class="btn sm primary" data-act="gs-add">＋</button></div>
@@ -5986,9 +6019,10 @@ function gsDraw(w, force) {
       </div>
       <div class="gs-tot"><span class="ell">Totale lista${inC.n ? ` <small class="m">· nel carrello ${eur(inC.tot)}</small>` : ''}</span><b class="num">${eur(all.tot)}</b></div>
       ${cart.length ? `<button class="btn primary" data-act="gs-finish" data-id="${esc(s.id)}">✅ Ho finito la spesa</button>` : ''}
+      ${all.n && lastH ? `<div class="gs-lastm">${lastH}</div>` : ''}
       ${others.length ? `<p class="ss" style="margin:10px 4px 0">Anche in lista: ${others.map(x => `<span class="lnk" data-act="gs-store" data-id="${esc(x.id)}">${esc(x.n)}</span>`).join(', ')}</p>` : ''}
-    </div><div class="gs-side2">
-      ${trips.length ? `<div class="h-label" style="margin:12px 4px 6px">Ultime spese da ${esc(s.n)}</div><div class="card tight">${trips.map(t => `<div class="gs-trip"><span class="ell">${dm(t.d)}${t.est ? ` · stima ${eur(t.est)}` : ''}</span><b class="num">${t.paid ? eur(t.paid) : '—'}</b></div>`).join('')}</div>` : ''}
+    </div><div class="gs-side2">${lastH ? `<div class="gs-lasts">${lastH}</div>` : ''}
+      ${trips.length ? `<div class="h-label" style="margin:12px 4px 6px">Ultime spese da ${esc(s.n)}</div><div class="card tight">${trips.map(t => `<div class="gs-trip" data-act="gs-trip" data-id="${esc(t.id)}" style="cursor:pointer"><span class="ell">${dm(t.d)}${t.est ? ` · stima ${eur(t.est)}` : ''}</span><span class="gs-lr"><b class="num">${t.paid ? eur(t.paid) : '—'}</b><span class="m">›</span></span></div>`).join('')}</div>` : ''}
       <button class="btn ghost" data-act="gs-store-edit" data-id="${esc(s.id)}">✏️ Modifica ${esc(s.n)}</button>
     </div></div>`;
   gsSugg(w);
@@ -6344,7 +6378,7 @@ function demoShop() {
     {id: 'i_d6', t: 'i', s: 's_iper', n: 'Detersivo piatti', q: 1, u: 'pz', p: 1.79, pd: d30, st: 0, lb: d30},
     {id: 'i_d7', t: 'i', s: 's_iper', n: 'Caffè 250 g', q: 1, u: 'pz', p: 3.49, pd: d30, st: 0, lb: d7},
     {id: 'i_d8', t: 'i', s: 's_mac', n: 'Macinato', q: 0.8, u: 'kg', p: 11.9, pd: d7, st: 1},
-    {id: 't_d1', t: 't', s: 's_iper', d: d7, est: 41.2, paid: 46.75, items: []}
+    {id: 't_d1', t: 't', s: 's_iper', d: d7, est: 41.2, paid: 46.75, items: [{n: 'Latte intero 1 L', q: 4, u: 'pz', p: 1.15}, {n: 'Pasta 500 g', q: 3, u: 'pz', p: 0.89}, {n: 'Caffè 250 g', q: 1, u: 'pz', p: 3.49}, {n: 'Detersivo piatti', q: 1, u: 'pz', p: 1.79}, {n: 'Mele 1 kg', q: 1, u: 'pz', p: 2.29}, {n: 'Pane', q: 1, u: 'pz', p: null}]}
   ];
   return L.map(x => normShop(x.id, x));
 }
@@ -6375,6 +6409,10 @@ Object.assign(ACT, {
   'gs-qr': el => gsQr(el.dataset.id),
   'gs-qr-open': el => { const s = gsStore(el.dataset.id); if (s && s.qr && /^https?:\/\//i.test(s.qr.u)) window.open(s.qr.u, '_blank', 'noopener'); },
   'gs-finish': el => openGsFinish(el.dataset.id),
+  'gs-redo': async el => { const n = await gsRedo(el.dataset.id); toast(n ? `${n} ${n === 1 ? 'prodotto rimesso' : 'prodotti rimessi'} in lista` : 'Già tutto in lista'); const w = el.closest('.wrap'); if (w && w._gt) setTimeout(() => closeSheet(w), 500); },
+  'gs-redo1': async el => { const n = await gsRedo(el.dataset.id, el.dataset.n); if (n) toast(`${el.dataset.n} rimesso in lista`); },
+  'gs-trip': el => openGsTrip(el.dataset.id),
+  'gs-trip-qr': el => { const t = gsAll().find(x => x.id === el.dataset.id); if (t && /^https?:\/\//i.test(t.qr)) window.open(t.qr, '_blank', 'noopener'); },
   'gs-finish-go': el => gfGo(el.closest('.wrap')),
   'gs-pay': el => { const s = gsStore(el.dataset.id); if (!s) return; openTx({_new: true, kind: 'out', a: '', cat: gsCat(s), note: s.n, d: today(), acc: mainAcc(), to: 'Fondo casa', xb: false, src: ''}); }
 });
