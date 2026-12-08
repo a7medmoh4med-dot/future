@@ -5910,11 +5910,11 @@ function normShop(id, x) {
       qr: x.qr && x.qr.u ? {u: String(x.qr.u).slice(0, 2000), d: String(x.qr.d || '')} : null});
   }
   if (t === 't') return Object.assign(base, {s: String(x.s || ''), d: /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : today(), est: r2(x.est), paid: r2(x.paid), tx: Array.isArray(x.tx) ? x.tx.map(String) : [],
-    items: Array.isArray(x.items) ? x.items.slice(0, 200).map(i => ({n: String(i.n || ''), q: +i.q || 1, u: String(i.u || 'pz'), p: i.p == null || i.p === '' ? null : r2(i.p)})) : [], noP: +x.noP || 0, qr: String(x.qr || '').slice(0, 2000)});
+    items: Array.isArray(x.items) ? x.items.slice(0, 200).map(i => ({n: String(i.n || ''), q: +i.q || 1, u: String(i.u || 'pz'), p: i.p == null || i.p === '' ? null : r2(i.p), pk: Math.max(1, Math.round(+i.pk) || 1)})) : [], noP: +x.noP || 0, qr: String(x.qr || '').slice(0, 2000)});
   return Object.assign(base, {s: String(x.s || ''), n: String(x.n || 'Prodotto'), q: Math.max(0.001, +x.q || 1), u: GS_UNITS.some(u => u[0] === x.u) ? x.u : 'pz',
     p: x.p == null || x.p === '' || !isFinite(+x.p) ? null : Math.max(0, r2(x.p)), pd: /^\d{4}-\d{2}-\d{2}$/.test(x.pd) ? x.pd : '',
     ph: Array.isArray(x.ph) ? x.ph.filter(h => h && isFinite(+h.p)).slice(-8).map(h => ({p: r2(h.p), d: String(h.d || '')})) : [],
-    st: [0, 1, 2].includes(+x.st) ? +x.st : 1, lb: String(x.lb || '')});
+    st: [0, 1, 2].includes(+x.st) ? +x.st : 1, lb: String(x.lb || ''), pk: Math.max(1, Math.min(999, Math.round(+x.pk) || 1))});
 }
 const gsAll = () => ((D() && D().shop) || []);
 const gsStores = () => gsAll().filter(x => x.t === 's').sort((a, b) => (a.ord - b.ord) || a.n.localeCompare(b.n));
@@ -5948,7 +5948,7 @@ async function gsRedo(tid, name) {
   for (const r of gsTripRows(t)) {
     if ((name != null && r.x.n !== name) || r.inList) continue;
     const ok = r.it ? await gsPut(r.it.id, Object.assign({}, r.it, {st: 1, q: r.x.q, u: r.x.u}))
-      : await gsPut('i_' + newId(), {t: 'i', s: t.s, n: r.x.n, q: r.x.q, u: r.x.u, p: r.x.p, pd: r.x.p != null ? t.d : '', st: 1});
+      : await gsPut('i_' + newId(), {t: 'i', s: t.s, n: r.x.n, q: r.x.q, u: r.x.u, pk: r.x.pk, p: r.x.p, pd: r.x.p != null ? t.d : '', st: 1});
     if (ok === false) break; n++;
   }
   return n;
@@ -6002,7 +6002,7 @@ function gsDraw(w, force) {
   const pct = b && b.eff > 0 ? Math.max(0, Math.min(100, (b.spent + (b.pend || 0)) / b.eff * 100)) : 0, lp = b && b.eff > 0 ? Math.max(0, Math.min(100 - pct, all.tot / b.eff * 100)) : 0;
   const row = i => { const ln = gsLine(i), prev = i.ph.length ? i.ph[i.ph.length - 1] : null, up = prev && i.p != null && Math.abs(prev.p - i.p) > 0.004;
     return `<div class="gs-row ${i.st === 2 ? 'on' : ''}"><button class="gs-ck" data-act="gs-tog" data-id="${esc(i.id)}" aria-label="${i.st === 2 ? 'Togli dal carrello' : 'Metti nel carrello'}: ${esc(i.n)}">${i.st === 2 ? '✓' : ''}</button>
-      <div class="gs-mid" data-act="gs-item" data-id="${esc(i.id)}"><div class="gs-n ell">${esc(i.n)}</div><div class="gs-s"><span class="gs-step"><button data-act="gs-qd" data-d="-1" data-id="${esc(i.id)}" aria-label="Uno in meno">−</button><b>${gsQty(i)}</b><button data-act="gs-qd" data-d="1" data-id="${esc(i.id)}" aria-label="Uno in più">+</button></span><span class="ell">${i.p == null ? '<span class="a">senza prezzo</span>' : `× ${gsPer(i)}${up ? ` · <span class="${i.p > prev.p ? 'a' : 'g'}">era ${eur(prev.p)}</span>` : i.pd ? ' · del ' + dm(i.pd) : ''}`}</span></div></div>
+      <div class="gs-mid" data-act="gs-item" data-id="${esc(i.id)}"><div class="gs-n ell">${esc(i.n)}</div><div class="gs-s"><span class="gs-step"><button data-act="gs-qd" data-d="-1" data-id="${esc(i.id)}" aria-label="Uno in meno">−</button><b>${gsQty(i)}</b><button data-act="gs-qd" data-d="1" data-id="${esc(i.id)}" aria-label="Uno in più">+</button></span><span class="ell">${i.p == null ? '<span class="a">senza prezzo</span>' : `× ${gsPer(i)}${i.pk > 1 && i.u === 'pz' ? ` · ${i.pk} pz, ${eur(r2(i.p / i.pk))} l\u2019uno` : ''}${up ? ` · <span class="${i.p > prev.p ? 'a' : 'g'}">era ${eur(prev.p)}</span>` : i.pk > 1 ? '' : i.pd ? ' · del ' + dm(i.pd) : ''}`}</span></div></div>
       ${ln == null ? `<button class="chipbtn gs-pbtn" data-act="gs-price" data-id="${esc(i.id)}">📷 Prezzo</button>` : `<b class="num gs-v" data-act="gs-item" data-id="${esc(i.id)}">${eur(ln)}</b>`}</div>`; };
   const trips = gsTrips(s.id).slice(0, 3), last = gsTrips(s.id).find(t => t.items.length), lastH = last ? gsLastHTML(last, !all.n) : '';
   const others = stores.filter(x => x.id !== s.id && gsItems(x.id).some(i => i.st > 0));
@@ -6056,9 +6056,10 @@ function openGsItem(id, readPrice) {
   const hist = i.ph.slice().reverse();
   const w = openSheet(`<h3 class="sh-title">${esc(i.n)}</h3><p class="sh-sub">${esc((gsStore(i.s) || {}).n || '')}${i.pd ? ` · prezzo del ${dateShort(i.pd)}` : ''}</p>
     <label class="fld"><span>Nome</span><input id="gi-n" value="${esc(i.n)}" autocomplete="off"></label>
-    <div class="row2"><label class="fld"><span>Quantità</span><input id="gi-q" inputmode="decimal" value="${String(i.q).replace('.', ',')}"></label>
+    <div class="row2"><label class="fld"><span id="gi-ql">${i.u === 'pz' && i.pk > 1 ? 'Confezioni' : 'Quantità'}</span><input id="gi-q" inputmode="decimal" value="${String(i.q).replace('.', ',')}"></label>
     <label class="fld"><span>Unità</span><select id="gi-u">${GS_UNITS.map(([k, l]) => `<option value="${k}" ${k === i.u ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    <label class="fld"><span id="gi-pl">${i.u === 'pz' ? 'Prezzo a pezzo' : 'Prezzo al ' + i.u}</span><div class="amtin sm"><input id="gi-p" inputmode="decimal" placeholder="0,00" value="${i.p == null ? '' : String(i.p).replace('.', ',')}"><b>€</b></div></label>
+    <label class="fld" id="gi-pkw" style="${i.u === 'pz' ? '' : 'display:none'}"><span>Pezzi in una confezione</span><input id="gi-pk" inputmode="numeric" value="${i.pk}" placeholder="1"></label>
+    <label class="fld"><span id="gi-pl">${i.u === 'pz' ? (i.pk > 1 ? 'Prezzo della confezione' : 'Prezzo a pezzo') : 'Prezzo al ' + i.u}</span><div class="amtin sm"><input id="gi-p" inputmode="decimal" placeholder="0,00" value="${i.p == null ? '' : String(i.p).replace('.', ',')}"><b>€</b></div></label>
     <button class="btn" data-act="gs-ocr">📷 Leggi il prezzo dal cartellino</button>
     <p class="ss" id="gi-ocr" style="margin:8px 4px 0">Fotografa il cartellino sullo scaffale: leggo il prezzo sul telefono, senza servizi esterni.</p>
     <label class="fld" style="margin-top:12px"><span>Negozio</span><select id="gi-s">${gsStores().map(x => `<option value="${esc(x.id)}" ${x.id === i.s ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select></label>
@@ -6067,7 +6068,12 @@ function openGsItem(id, readPrice) {
     <button class="btn primary" data-act="gs-item-save" data-id="${esc(i.id)}">Salva</button>
     <div class="row2"><button class="btn" data-act="gs-item-off" data-id="${esc(i.id)}">${i.st > 0 ? 'Togli dalla lista' : 'Rimetti in lista'}</button><button class="btn danger" data-act="gs-item-del" data-id="${esc(i.id)}">Elimina</button></div>`);
   w._gi = id;
-  const upd = () => { const q = parseAmt($('#gi-q', w).value), p = parseAmt($('#gi-p', w).value), u = $('#gi-u', w).value; $('#gi-pl', w).textContent = u === 'pz' ? 'Prezzo a pezzo' : 'Prezzo al ' + u; $('#gi-tot', w).innerHTML = q > 0 && p >= 0 && !isNaN(p) ? `<span>Totale riga</span><b class="num">${eur(r2(q * p))}</b>` : ''; };
+  const upd = () => { const q = parseAmt($('#gi-q', w).value), p = parseAmt($('#gi-p', w).value), u = $('#gi-u', w).value, pk = Math.max(1, Math.round(+$('#gi-pk', w).value) || 1);
+    $('#gi-pkw', w).style.display = u === 'pz' ? '' : 'none';
+    $('#gi-ql', w).textContent = u === 'pz' && pk > 1 ? 'Confezioni' : 'Quantità';
+    $('#gi-pl', w).textContent = u === 'pz' ? (pk > 1 ? 'Prezzo della confezione' : 'Prezzo a pezzo') : 'Prezzo al ' + u;
+    const ok = q > 0 && p >= 0 && !isNaN(p);
+    $('#gi-tot', w).innerHTML = ok ? `<span class="ell">Totale riga${u === 'pz' && pk > 1 && p > 0 ? ` <small class="m">· ${q === 1 ? '' : nf0.format(q) + ' × '}${pk} pz = ${eur(r2(p / pk))} l\u2019uno</small>` : ''}</span><b class="num">${eur(r2(q * p))}</b>` : ''; };
   w.addEventListener('input', upd); w.addEventListener('change', upd); upd();
   if (readPrice) setTimeout(() => gsOcr(w), 450);
   return w;
@@ -6078,7 +6084,7 @@ async function gsItemSave(w, id) {
   if (!n) { toast('Scrivi il nome'); return; }
   if (!(q > 0)) { toast('Scrivi la quantità'); return; }
   if (pv && (isNaN(p) || p < 0)) { toast('Prezzo non valido'); return; }
-  const d = Object.assign({}, i, {n: n.slice(0, 60), q, u: $('#gi-u', w).value, s: $('#gi-s', w).value || i.s});
+  const d = Object.assign({}, i, {n: n.slice(0, 60), q, u: $('#gi-u', w).value, s: $('#gi-s', w).value || i.s, pk: Math.max(1, Math.round(+$('#gi-pk', w).value) || 1)});
   if (p !== i.p) { if (i.p != null && p != null) d.ph = i.ph.concat({p: i.p, d: i.pd}).slice(-8); d.p = p; d.pd = p == null ? '' : today(); }
   if (await gsPut(id, d) === false) return; closeSheet(w); toast('Salvato');
 }
@@ -6113,38 +6119,52 @@ function gsPriceCands(words) {
   return C.filter(c => c.p > 0 && c.p < 1000);
 }
 // la zona con le cifre più grandi (anche se il lettore le ha spezzate, es. «4,» e «99€»)
-function gsBigBox(words) {
+function gsBigBox(words, unitH) {
   const W = (words || []).filter(w => w && w.bbox && /\d/.test(w.text || '')).map(w => ({w, h: w.bbox.y1 - w.bbox.y0}));
   if (!W.length) return null;
   const hs = W.map(x => x.h).sort((a, b) => a - b), med = hs[Math.floor(hs.length / 2)], max = hs[hs.length - 1];
   if (max < Math.max(18, med * 1.6) && W.length > 2) return null;
+  if (unitH && max < unitH * 1.8) return null;
   const top = W.filter(x => x.h >= max * 0.7), ref = top.find(x => x.h === max).w.bbox;
   const g = top.filter(x => Math.abs((x.w.bbox.y0 + x.w.bbox.y1) / 2 - (ref.y0 + ref.y1) / 2) < max * 0.6);
   const b = g.reduce((a, x) => ({x0: Math.min(a.x0, x.w.bbox.x0), y0: Math.min(a.y0, x.w.bbox.y0), x1: Math.max(a.x1, x.w.bbox.x1), y1: Math.max(a.y1, x.w.bbox.y1)}), {x0: 1e9, y0: 1e9, x1: 0, y1: 0});
   const h = b.y1 - b.y0; return {left: Math.max(0, Math.round(b.x0 - h * 1.6)), top: Math.max(0, Math.round(b.y0 - h * 0.3)), width: Math.round(b.x1 - b.x0 + h * 2.2), height: Math.round(h * 1.6)};
 }
 function gsPriceFrom(data) { const C = gsPriceCands(data && data.words).filter(c => !c.unit); C.sort((a, b) => b.h - a.h); return C.length ? r2(C[0].p) : 0; }
+function gsCrop(src, b, sc) {
+  const l = Math.max(0, Math.round(b.left)), t = Math.max(0, Math.round(b.top)), w = Math.min(src.width - l, Math.round(b.width)), h = Math.min(src.height - t, Math.round(b.height));
+  const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w * sc)); cv.height = Math.max(1, Math.round(h * sc));
+  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(src, l, t, w, h, 0, 0, cv.width, cv.height); return cv;
+}
+// legge solo il prezzo grande: «5, 4 9» → 5,49; «4 5,49» → 5,49
+function gsBigNum(t) { const m = String(t || '').replace(/[Oo]/g, '0').match(/(\d{1,2})\s*[.,]\s*(\d)\s*(\d)/); if (m) return {p: +(m[1] + '.' + m[2] + m[3]), sep: 1}; const n = String(t || '').replace(/\s+/g, '').match(/^\D*(\d{3})\D*$/); return n ? {p: +n[1] / 100, sep: 0} : null; }
 async function gsOcrRead(T, im, onStep) {
-  const worker = await T.createWorker('ita+eng'), found = {big: 0, unit: 0, other: []};
+  const worker = await T.createWorker('ita+eng'), found = {big: 0, unit: 0, other: [], text: ''}, votes = {};
+  const vote = (p, wt) => { if (p > 0 && p < 100) { const k = p.toFixed(2); votes[k] = (votes[k] || 0) + wt; } };
+  const best = () => { const e = Object.entries(votes).sort((a, b) => b[1] - a[1]); return e.length ? {p: +e[0][0], n: e[0][1]} : null; };
   try {
-    let step = 0;
-    for (const [max, mode] of [[1600, 'bw'], [1600, ''], [2400, 'bw']]) {
-      onStep(++step);
+    let step = 0; const passes = [[1000, 'bw'], [1600, ''], [1000, ''], [1600, 'bw'], [800, 'bw'], [2400, 'bw']];
+    for (const [max, mode] of passes) {
+      onStep(++step, passes.length);
       await worker.setParameters({tessedit_char_whitelist: '', tessedit_pageseg_mode: '3'});
-      const cv = gsCanvas(im, max, 0, mode), r = await worker.recognize(cv), words = (r && r.data && r.data.words) || [];
-      for (const c of gsPriceCands(words)) { if (c.unit) { if (!found.unit) found.unit = r2(c.p); } else found.other.push(c); }
-      const box = gsBigBox(words);
-      if (box && !found.big) {
+      const cv = gsCanvas(im, max, 0, mode), r = await worker.recognize(cv), words = (r && r.data && r.data.words) || []; found.text += ' ' + ((r && r.data && r.data.text) || '');
+      const pc = gsPriceCands(words), uw = pc.find(c => c.unit), dh = words.filter(w => w && w.bbox && /\d/.test(w.text || '')).map(w => w.bbox.y1 - w.bbox.y0).sort((a, b) => a - b), med = dh.length ? dh[Math.floor(dh.length / 2)] : 0;
+      for (const c of pc) { if (c.unit) { if (!found.unit) found.unit = r2(c.p); } else { found.other.push(c); if (c.h >= Math.max(med * 1.8, uw ? uw.h * 1.8 : 0) && c.p < 100) vote(c.p, 2); } }
+      const box = gsBigBox(words, uw ? uw.h : 0);
+      if (box) {
+        const h = box.height / 1.6, core = {left: box.left + h * 1.3, top: box.top, width: box.width - h * 1.9, height: box.height};
+        const bw = mode === 'bw' ? cv : gsCanvas(im, max, 0, 'bw'), col = mode === 'bw' ? gsCanvas(im, max, 0, '') : cv;
         await worker.setParameters({tessedit_char_whitelist: '0123456789,.€', tessedit_pageseg_mode: '7'});
-        for (const src of mode === 'bw' ? [cv, gsCanvas(im, max, 0, '')] : [gsCanvas(im, max, 0, 'bw'), cv]) {
-          const r2_ = await worker.recognize(src, {rectangle: {left: box.left, top: box.top, width: Math.min(box.width, src.width - box.left), height: Math.min(box.height, src.height - box.top)}});
-          const p = gsNum(r2_ && r2_.data && r2_.data.text); if (p > 0 && p < 1000 && Math.abs(p - found.unit) > 0.004) { found.big = r2(p); break; }
+        for (const [src, b, sc, wt] of [[bw, core, 1, 3], [bw, box, 0.5, 2], [bw, core, 0.5, 2], [col, box, 1, 1], [col, core, 0.5, 1]]) {
+          const rr = await worker.recognize(gsCrop(src, b, sc)), x = gsBigNum(rr && rr.data && rr.data.text);
+          if (x && Math.abs(x.p - found.unit) > 0.004) vote(x.p, x.sep ? wt : wt / 3);
+          const bb = best(); if (bb && bb.n >= 5) break;
         }
       }
-      if (found.big && found.unit) break;
-      if (found.big && step >= 2) break;
+      const bb = best(); if (bb && bb.n >= 5 && (found.unit || step >= 2)) break;
     }
   } finally { try { await worker.terminate(); } catch (e) {} }
+  const bb = best(); if (bb && bb.n >= 2) found.big = r2(bb.p);
   found.other.sort((a, b) => b.h - a.h);
   return found;
 }
@@ -6154,17 +6174,20 @@ async function gsOcr(w) {
   say('Leggo il cartellino… la prima volta scarica il lettore, qualche secondo');
   try {
     const T = await loadTess(), im = await gsImg(f);
-    const r = await gsOcrRead(T, im, n => say(`Leggo il cartellino… passaggio ${n} di 3`));
+    const r = await gsOcrRead(T, im, (n, t) => say(`Leggo il cartellino… passaggio ${n} di ${t}`));
     const unitSel = $('#gi-u', w).value, perUnit = unitSel === 'kg' || unitSel === 'l';
     const big = r.big || (r.other[0] && r.other[0].p) || 0, opts = [];
     if (big) opts.push({p: big, l: 'prezzo della confezione'});
     if (r.unit && Math.abs(r.unit - big) > 0.004) opts.push({p: r.unit, l: unitSel === 'l' ? 'al litro' : 'al kg'});
     for (const c of r.other) if (opts.length < 4 && !opts.some(o => Math.abs(o.p - c.p) < 0.005)) opts.push({p: r2(c.p), l: 'altro numero'});
     if (!opts.length) { say('Non riesco a leggere il prezzo da questa foto. Scrivilo tu, oppure riprova più vicino e dritto. Su iPhone puoi anche tenere premuto il campo del prezzo e scegliere «Scansiona testo».'); return; }
-    const pick = perUnit && r.unit ? opts.find(o => o.p === r.unit) : opts[0];
+    let pick = perUnit && r.unit ? opts.find(o => o.p === r.unit) : opts.find(o => o.l !== 'al kg' && o.l !== 'al litro');
+    if (!pick) { say(`Ho trovato solo il prezzo al kg (<b>${eur(r.unit)}</b>), non quello della confezione. Riprova la foto un po\u2019 più lontano, così il prezzo grande entra tutto, oppure scrivilo tu.<span class="gs-chips" style="margin-top:8px"><button class="chipbtn" data-act="gs-ocr-pick" data-v="${r.unit}">Usa ${eur(r.unit)} al kg</button></span>`); return; }
     const set = p => { const i = $('#gi-p', w); i.value = String(p).replace('.', ','); i.dispatchEvent(new Event('input', {bubbles: true})); };
     set(pick.p); buzz(15);
-    say(`Ho messo <b>${eur(pick.p)}</b> (${pick.l}).${opts.length > 1 ? ' Se non è quello giusto tocca l’altro:' : ' Controlla e premi Salva.'}${opts.length > 1 ? `<span class="gs-chips" style="margin-top:8px">${opts.map(o => `<button class="chipbtn ${o === pick ? 'on' : ''}" data-act="gs-ocr-pick" data-v="${o.p}">${eur(o.p)} · ${o.l}</button>`).join('')}</span>` : ''}`);
+    let pkMsg = ''; const pm = r.text.match(/(?:\b|\d\s?[gG]\s?)(?:x|×|conf\.?\s*(?:da)?)\s?(\d{1,2})(?![.,]?\d)\s*(?:pz|pezzi)?\b/i), pkEl = $('#gi-pk', w);
+    if (pm && pkEl && unitSel === 'pz' && +pm[1] >= 2 && +pm[1] <= 48 && (+pkEl.value || 1) === 1) { pkEl.value = pm[1]; pkEl.dispatchEvent(new Event('input', {bubbles: true})); pkMsg = ` Sul cartellino c\u2019è «x${pm[1]}»: ho messo confezione da ${pm[1]} pezzi (${eur(r2(pick.p / +pm[1]))} l\u2019uno).`; }
+    say(`Ho messo <b>${eur(pick.p)}</b> (${pick.l}).${pkMsg}${opts.length > 1 ? ' Se non è quello giusto tocca l’altro:' : ' Controlla e premi Salva.'}${opts.length > 1 ? `<span class="gs-chips" style="margin-top:8px">${opts.map(o => `<button class="chipbtn ${o === pick ? 'on' : ''}" data-act="gs-ocr-pick" data-v="${o.p}">${eur(o.p)} · ${o.l}</button>`).join('')}</span>` : ''}`);
   } catch (e) { console.error(e); say('Lettore non disponibile senza rete: scrivi il prezzo a mano. Su iPhone puoi tenere premuto il campo e scegliere «Scansiona testo».'); }
 }
 
@@ -6276,7 +6299,7 @@ async function gfGo(w) {
     if (await gsPut(i.id, d) === false) return;
   }
   await gsPut('t_' + newId(), {t: 't', s: c.s.id, d: today(), est: c.est, paid: c.paid, tx: c.picked.map(t => t.id), noP: c.noP, qr: c.s.qr && c.s.qr.d === today() ? c.s.qr.u : '',
-    items: c.cart.map(i => ({n: i.n, q: i.q, u: i.u, p: g.pr[i.id] ? parseAmt(g.pr[i.id]) : i.p}))});
+    items: c.cart.map(i => ({n: i.n, q: i.q, u: i.u, pk: i.pk, p: g.pr[i.id] ? parseAmt(g.pr[i.id]) : i.p}))});
   buzz([15, 30, 15]); closeSheet(w);
   toast(c.picked.length ? `Spesa chiusa · pagato ${eur(c.paid)} · stima ${eur(c.est)}` : 'Spesa chiusa · ricordati di registrare il pagamento');
 }
