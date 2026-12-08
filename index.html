@@ -685,6 +685,7 @@ details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 .gs-s{display:flex;align-items:center;gap:8px}.gs-step{display:inline-flex;align-items:center;gap:2px;flex:none;border:1px solid var(--stroke2);border-radius:12px;padding:1px}
 .gs-step button{width:34px;height:30px;border:0;background:rgba(255,255,255,.06);color:var(--text);border-radius:10px;font-size:18px;font-weight:800;padding:0;line-height:1}.gs-step b{min-width:30px;text-align:center;color:var(--text);font-size:13.5px;white-space:nowrap;padding:0 2px}
 .gs-row.on .gs-step b{color:var(--text)}.gs-dest{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07);font-size:12.5px}.gs-dest+.gs-add{border-top:0;padding-top:0}.gs-dest .chip{padding:6px 11px;font-size:12.5px}
+#gi-ocr .chipbtn.on{background:var(--green);color:#04130c;border-color:var(--green)}
 .gs-lr{display:flex;align-items:center;gap:8px;flex:none}.gs-in{width:34px;min-width:34px;height:30px;padding:0;display:grid;place-items:center;font-weight:800;font-size:15px}.gs-last{padding:6px 14px 12px!important}.gs-lasts{display:none}@media (min-width:1100px){.gs-lastm{display:none}.gs-lasts{display:block}.gs-lasts .h-label{margin-top:0!important}}
 .gs-home{display:flex;align-items:center;gap:12px;padding:14px 16px!important;cursor:pointer}
 .gs-chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -6094,33 +6095,77 @@ function gsCanvas(im, max, rot, mode) {
   if (mode === 'bw') { const d = x.getImageData(0, 0, cv.width, cv.height), a = d.data; let sum = 0; for (let k = 0; k < a.length; k += 4) { const g = a[k] * .299 + a[k + 1] * .587 + a[k + 2] * .114; a[k] = g; sum += g; } const avg = sum / (a.length / 4); for (let k = 0; k < a.length; k += 4) { const v = a[k] > avg * 0.9 ? 255 : 0; a[k] = a[k + 1] = a[k + 2] = v; } x.putImageData(d, 0, 0); }
   return cv;
 }
-// tra i numeri letti sceglie il prezzo scritto più grande (sul cartellino il prezzo è la scritta più grande; €/kg è piccolo)
-function gsPriceFrom(data) {
-  const W = (data && data.words) || [], C = [];
+// Cartellino: il prezzo del pezzo è la scritta più grande; «al kg 6,24 €» è piccolo. Si cercano entrambi e si sceglie in base all'unità del prodotto.
+const GS_UNITRX = /(\/\s*(kg|lt?|l|pz|100\s*g?)\b|\bal\s*(kg|lt?|l|litro|chilo|pz)\b|\bal(kg|lt|l)\b|€\s*\/|\bper\s*(kg|l)\b)/i;
+function gsNum(t) {
+  t = String(t || '').replace(/[Oo]/g, '0').replace(/\s+/g, '');
+  let m = t.match(/(\d{1,3})[.,](\d{2})(?!\d)/); if (m) return +(m[1] + '.' + m[2]);
+  m = t.match(/^[^\d]*(\d{3,4})[^\d]*$/); if (m) return +m[1] / 100;
+  return 0;
+}
+function gsPriceCands(words) {
+  const W = (words || []).filter(w => w && w.bbox), C = [];
   for (let k = 0; k < W.length; k++) {
-    const t = String(W[k].text || '').replace(/[Oo]/g, '0'), m = t.match(/(\d{1,3})[.,](\d{2})(?!\d)/);
-    const h = W[k].bbox ? W[k].bbox.y1 - W[k].bbox.y0 : 0, ctx = ((W[k - 1] || {}).text || '') + ' ' + t + ' ' + ((W[k + 1] || {}).text || '');
-    const unit = /\/\s*(kg|lt?|l|pz|100)|al\s*(kg|lt?)/i.test(ctx);
-    if (m) C.push({p: +(m[1] + '.' + m[2]), h, unit});
-    else if (/^\d{3,4}$/.test(t) && W[k + 1] && /€|eur/i.test(W[k + 1].text || '')) C.push({p: +t / 100, h, unit});
+    const t = String(W[k].text || ''), m = t.replace(/[Oo]/g, '0').match(/(\d{1,3})[.,](\d{2})(?!\d)/); if (!m) continue;
+    const ctx = [W[k - 2], W[k - 1], W[k], W[k + 1]].filter(Boolean).map(w => w.text).join(' ');
+    C.push({p: +(m[1] + '.' + m[2]), h: W[k].bbox.y1 - W[k].bbox.y0, unit: GS_UNITRX.test(ctx)});
   }
-  const ok = C.filter(c => c.p > 0 && c.p < 1000 && !c.unit), pool = ok.length ? ok : C.filter(c => c.p > 0 && c.p < 1000);
-  if (!pool.length) { const m = String((data && data.text) || '').match(/(\d{1,3})[.,](\d{2})(?!\d)/); return m ? +(m[1] + '.' + m[2]) : 0; }
-  pool.sort((a, b) => b.h - a.h); return r2(pool[0].p);
+  return C.filter(c => c.p > 0 && c.p < 1000);
+}
+// la zona con le cifre più grandi (anche se il lettore le ha spezzate, es. «4,» e «99€»)
+function gsBigBox(words) {
+  const W = (words || []).filter(w => w && w.bbox && /\d/.test(w.text || '')).map(w => ({w, h: w.bbox.y1 - w.bbox.y0}));
+  if (!W.length) return null;
+  const hs = W.map(x => x.h).sort((a, b) => a - b), med = hs[Math.floor(hs.length / 2)], max = hs[hs.length - 1];
+  if (max < Math.max(18, med * 1.6) && W.length > 2) return null;
+  const top = W.filter(x => x.h >= max * 0.7), ref = top.find(x => x.h === max).w.bbox;
+  const g = top.filter(x => Math.abs((x.w.bbox.y0 + x.w.bbox.y1) / 2 - (ref.y0 + ref.y1) / 2) < max * 0.6);
+  const b = g.reduce((a, x) => ({x0: Math.min(a.x0, x.w.bbox.x0), y0: Math.min(a.y0, x.w.bbox.y0), x1: Math.max(a.x1, x.w.bbox.x1), y1: Math.max(a.y1, x.w.bbox.y1)}), {x0: 1e9, y0: 1e9, x1: 0, y1: 0});
+  const h = b.y1 - b.y0; return {left: Math.max(0, Math.round(b.x0 - h * 1.6)), top: Math.max(0, Math.round(b.y0 - h * 0.3)), width: Math.round(b.x1 - b.x0 + h * 2.2), height: Math.round(h * 1.6)};
+}
+function gsPriceFrom(data) { const C = gsPriceCands(data && data.words).filter(c => !c.unit); C.sort((a, b) => b.h - a.h); return C.length ? r2(C[0].p) : 0; }
+async function gsOcrRead(T, im, onStep) {
+  const worker = await T.createWorker('ita+eng'), found = {big: 0, unit: 0, other: []};
+  try {
+    let step = 0;
+    for (const [max, mode] of [[1600, 'bw'], [1600, ''], [2400, 'bw']]) {
+      onStep(++step);
+      await worker.setParameters({tessedit_char_whitelist: '', tessedit_pageseg_mode: '3'});
+      const cv = gsCanvas(im, max, 0, mode), r = await worker.recognize(cv), words = (r && r.data && r.data.words) || [];
+      for (const c of gsPriceCands(words)) { if (c.unit) { if (!found.unit) found.unit = r2(c.p); } else found.other.push(c); }
+      const box = gsBigBox(words);
+      if (box && !found.big) {
+        await worker.setParameters({tessedit_char_whitelist: '0123456789,.€', tessedit_pageseg_mode: '7'});
+        for (const src of mode === 'bw' ? [cv, gsCanvas(im, max, 0, '')] : [gsCanvas(im, max, 0, 'bw'), cv]) {
+          const r2_ = await worker.recognize(src, {rectangle: {left: box.left, top: box.top, width: Math.min(box.width, src.width - box.left), height: Math.min(box.height, src.height - box.top)}});
+          const p = gsNum(r2_ && r2_.data && r2_.data.text); if (p > 0 && p < 1000 && Math.abs(p - found.unit) > 0.004) { found.big = r2(p); break; }
+        }
+      }
+      if (found.big && found.unit) break;
+      if (found.big && step >= 2) break;
+    }
+  } finally { try { await worker.terminate(); } catch (e) {} }
+  found.other.sort((a, b) => b.h - a.h);
+  return found;
 }
 async function gsOcr(w) {
   const f = await gsPickFile(true); if (!f) return;
   const info = $('#gi-ocr', w), say = t => { if (info) info.innerHTML = t; };
   say('Leggo il cartellino… la prima volta scarica il lettore, qualche secondo');
   try {
-    const T = await loadTess(), im = await gsImg(f); let p = 0, step = 0;
-    for (const [max, mode] of [[1600, ''], [1600, 'bw'], [2400, 'bw']]) {
-      step++; say(`Leggo il cartellino… tentativo ${step} di 3`);
-      const r = await T.recognize(gsCanvas(im, max, 0, mode), 'ita+eng'); p = gsPriceFrom(r && r.data); if (p > 0) break;
-    }
-    if (p > 0) { const i = $('#gi-p', w); i.value = String(p).replace('.', ','); i.dispatchEvent(new Event('input', {bubbles: true})); say(`Letto <b>${eur(p)}</b>: controlla e premi Salva.`); buzz(15); }
-    else say('Non riesco a leggere il prezzo da questa foto. Scrivilo tu, oppure riprova più vicino e dritto. Su iPhone puoi anche tenere premuto il campo del prezzo e scegliere «Scansiona testo».');
-  } catch (e) { say('Lettore non disponibile senza rete: scrivi il prezzo a mano. Su iPhone puoi tenere premuto il campo e scegliere «Scansiona testo».'); }
+    const T = await loadTess(), im = await gsImg(f);
+    const r = await gsOcrRead(T, im, n => say(`Leggo il cartellino… passaggio ${n} di 3`));
+    const unitSel = $('#gi-u', w).value, perUnit = unitSel === 'kg' || unitSel === 'l';
+    const big = r.big || (r.other[0] && r.other[0].p) || 0, opts = [];
+    if (big) opts.push({p: big, l: 'prezzo della confezione'});
+    if (r.unit && Math.abs(r.unit - big) > 0.004) opts.push({p: r.unit, l: unitSel === 'l' ? 'al litro' : 'al kg'});
+    for (const c of r.other) if (opts.length < 4 && !opts.some(o => Math.abs(o.p - c.p) < 0.005)) opts.push({p: r2(c.p), l: 'altro numero'});
+    if (!opts.length) { say('Non riesco a leggere il prezzo da questa foto. Scrivilo tu, oppure riprova più vicino e dritto. Su iPhone puoi anche tenere premuto il campo del prezzo e scegliere «Scansiona testo».'); return; }
+    const pick = perUnit && r.unit ? opts.find(o => o.p === r.unit) : opts[0];
+    const set = p => { const i = $('#gi-p', w); i.value = String(p).replace('.', ','); i.dispatchEvent(new Event('input', {bubbles: true})); };
+    set(pick.p); buzz(15);
+    say(`Ho messo <b>${eur(pick.p)}</b> (${pick.l}).${opts.length > 1 ? ' Se non è quello giusto tocca l’altro:' : ' Controlla e premi Salva.'}${opts.length > 1 ? `<span class="gs-chips" style="margin-top:8px">${opts.map(o => `<button class="chipbtn ${o === pick ? 'on' : ''}" data-act="gs-ocr-pick" data-v="${o.p}">${eur(o.p)} · ${o.l}</button>`).join('')}</span>` : ''}`);
+  } catch (e) { console.error(e); say('Lettore non disponibile senza rete: scrivi il prezzo a mano. Su iPhone puoi tenere premuto il campo e scegliere «Scansiona testo».'); }
 }
 
 /* ---- leggere codici a barre e QR da una foto: lettore del telefono → ZXing → jsQR → a mano ---- */
@@ -6416,6 +6461,7 @@ Object.assign(ACT, {
   'gs-qr': el => gsQr(el.dataset.id),
   'gs-qr-open': el => { const s = gsStore(el.dataset.id); if (s && s.qr && /^https?:\/\//i.test(s.qr.u)) window.open(s.qr.u, '_blank', 'noopener'); },
   'gs-finish': el => openGsFinish(el.dataset.id),
+  'gs-ocr-pick': el => { const w = el.closest('.wrap'), i = $('#gi-p', w); if (!i) return; i.value = String(el.dataset.v).replace('.', ','); i.dispatchEvent(new Event('input', {bubbles: true})); $$('[data-act="gs-ocr-pick"]', w).forEach(b => b.classList.toggle('on', b === el)); buzz(8); },
   'gs-dest': el => { const w = el.closest('.wrap'); if (!w || !w._gs) return; w._gs.dest = +el.dataset.v; lsSet('future_gs_dest', el.dataset.v); gsDraw(w, true); const q = $('#gs-q', w); if (q) q.focus(); },
   'gs-qd': async el => {
     const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return;
