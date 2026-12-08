@@ -686,6 +686,7 @@ details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 .gs-step button{width:34px;height:30px;border:0;background:rgba(255,255,255,.06);color:var(--text);border-radius:10px;font-size:18px;font-weight:800;padding:0;line-height:1}.gs-step b{min-width:30px;text-align:center;color:var(--text);font-size:13.5px;white-space:nowrap;padding:0 2px}
 .gs-row.on .gs-step b{color:var(--text)}.gs-dest{display:flex;align-items:center;gap:6px;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07);font-size:12.5px}.gs-dest+.gs-add{border-top:0;padding-top:0}.gs-dest .chip{padding:6px 11px;font-size:12.5px}
 #gi-ocr .chipbtn.on{background:var(--green);color:#04130c;border-color:var(--green)}
+.gs-bp{margin-top:10px;cursor:pointer;padding:12px 14px!important}.gs-bp b{font-weight:800}.gs-bpt{font-size:13px;margin-top:4px;color:var(--muted)}
 .gs-lr{display:flex;align-items:center;gap:8px;flex:none}.gs-in{width:34px;min-width:34px;height:30px;padding:0;display:grid;place-items:center;font-weight:800;font-size:15px}.gs-last{padding:6px 14px 12px!important}.gs-lasts{display:none}@media (min-width:1100px){.gs-lastm{display:none}.gs-lasts{display:block}.gs-lasts .h-label{margin-top:0!important}}
 .gs-home{display:flex;align-items:center;gap:12px;padding:14px 16px!important;cursor:pointer}
 .gs-chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -5970,6 +5971,32 @@ function openGsTrip(tid) {
   return w;
 }
 
+/* ---- buoni pasto: i buoni non danno resto, quindi conviene arrivare al multiplo giusto ---- */
+function gsBp() { let o = {}; try { o = JSON.parse(lsGet('future_gs_bp') || '{}') || {}; } catch (e) {} return {on: o.on !== false, v: +o.v > 0 ? r2(o.v) : 8, max: Math.max(1, Math.round(+o.max) || 8)}; }
+function gsBpCalc(T, b) {
+  const n = Math.min(b.max, Math.floor((T + 0.0001) / b.v)), card = r2(T - n * b.v);
+  const next = n < b.max && card > 0.004 ? r2((n + 1) * b.v - T) : 0;
+  return {n, used: r2(n * b.v), card, next, full: n >= b.max};
+}
+function gsBpHTML(t, cart) {
+  const b = gsBp(); if (!b.on || !(t.tot > 0)) return '';
+  const c = gsBpCalc(t.tot, b);
+  const tip = c.card < 0.005 ? `<span class="g">Perfetto: paghi tutto con i buoni, carta 0,00 €</span>`
+    : c.full ? `Hai già raggiunto ${b.max} buoni: il resto va con la carta`
+    : `<span class="g">Aggiungi ${eur(c.next)}</span> e usi ${c.n + 1} ${c.n + 1 === 1 ? 'buono' : 'buoni'}: carta 0,00 €`;
+  return `<div class="card tight gs-bp" data-act="gs-bp-set"><div class="gs-bl"><span class="ell">🎫 <b>${c.n}</b> ${c.n === 1 ? 'buono' : 'buoni'} (${eur(c.used)})${c.card > 0.004 ? ` + carta <b>${eur(c.card)}</b>` : ''}</span><span class="m" style="font-size:12px;white-space:nowrap">${cart ? 'carrello' : 'lista'} ⚙︎</span></div>
+    <div class="gs-bpt ell">${tip}${t.noP ? ` <small class="a">· ${t.noP} senza prezzo</small>` : ''}</div></div>`;
+}
+function openGsBp() {
+  const b = gsBp();
+  const w = openSheet(`<h3 class="sh-title">🎫 Buoni pasto</h3><p class="sh-sub">I buoni non danno resto: per usarne uno in più la spesa deve superare il suo valore. Qui sotto la lista ti dice quanti buoni usi e quanto aggiungere per pagare il meno possibile con la carta.</p>
+    <label class="fld"><span>Valore di un buono</span><div class="amtin sm"><input id="bp-v" inputmode="decimal" value="${String(b.v).replace('.', ',')}"><b>€</b></div></label>
+    <label class="fld"><span>Buoni al massimo per una spesa</span><input id="bp-max" inputmode="numeric" value="${b.max}"></label>
+    <label class="gf-tx"><input type="checkbox" id="bp-on" ${b.on ? 'checked' : ''}><span>Mostra i buoni nella lista della spesa</span></label>
+    <button class="btn primary" data-act="gs-bp-save">Salva</button>`);
+  return w;
+}
+
 /* ---- la lista ---- */
 function openShop(sid) {
   const w = openSheet('<div class="gs" id="gs-body"></div>');
@@ -6023,6 +6050,7 @@ function gsDraw(w, force) {
         <div class="gs-sugg" id="gs-sugg"></div>
       </div>
       <div class="gs-tot"><span class="ell">Totale lista${inC.n ? ` <small class="m">· nel carrello ${eur(inC.tot)}</small>` : ''}</span><b class="num">${eur(all.tot)}</b></div>
+      ${gsBpHTML(inC.n ? inC : all, !!inC.n)}
       ${cart.length ? `<button class="btn primary" data-act="gs-finish" data-id="${esc(s.id)}">✅ Ho finito la spesa</button>` : ''}
       ${all.n && lastH ? `<div class="gs-lastm">${lastH}</div>` : ''}
       ${others.length ? `<p class="ss" style="margin:10px 4px 0">Anche in lista: ${others.map(x => `<span class="lnk" data-act="gs-store" data-id="${esc(x.id)}">${esc(x.n)}</span>`).join(', ')}</p>` : ''}
@@ -6484,6 +6512,10 @@ Object.assign(ACT, {
   'gs-qr': el => gsQr(el.dataset.id),
   'gs-qr-open': el => { const s = gsStore(el.dataset.id); if (s && s.qr && /^https?:\/\//i.test(s.qr.u)) window.open(s.qr.u, '_blank', 'noopener'); },
   'gs-finish': el => openGsFinish(el.dataset.id),
+  'gs-bp-set': () => openGsBp(),
+  'gs-bp-save': el => { const w = el.closest('.wrap'), v = parseAmt($('#bp-v', w).value), mx = Math.round(+$('#bp-max', w).value);
+    if (!(v > 0)) { toast('Scrivi il valore del buono'); return; } if (!(mx >= 1)) { toast('Scrivi quanti buoni al massimo'); return; }
+    lsSet('future_gs_bp', JSON.stringify({on: $('#bp-on', w).checked, v: r2(v), max: mx})); closeSheet(w); $$('#sheets .wrap').filter(x => x._gs).forEach(x => gsDraw(x, true)); toast('Buoni salvati'); },
   'gs-ocr-pick': el => { const w = el.closest('.wrap'), i = $('#gi-p', w); if (!i) return; i.value = String(el.dataset.v).replace('.', ','); i.dispatchEvent(new Event('input', {bubbles: true})); $$('[data-act="gs-ocr-pick"]', w).forEach(b => b.classList.toggle('on', b === el)); buzz(8); },
   'gs-dest': el => { const w = el.closest('.wrap'); if (!w || !w._gs) return; w._gs.dest = +el.dataset.v; lsSet('future_gs_dest', el.dataset.v); gsDraw(w, true); const q = $('#gs-q', w); if (q) q.focus(); },
   'gs-qd': async el => {
