@@ -5994,6 +5994,49 @@ const gsPerLbl = (u) => (u === 'pz' ? ' a pezzo' : '/' + u);
 function gsCmpTxt(i, b) { return b.diff == null ? `${esc(b.o.s.n)}: ${eur(b.o.up.v)}${gsPerLbl(b.o.up.u)}` : `${esc(b.o.s.n)} −${eur(b.diff)}${b.o.up.u === 'pz' && (i.pk > 1 || b.o.x.pk > 1) ? ' a pz' : b.o.up.u !== 'pz' ? '/' + b.o.up.u : ''} · costa ${eur(b.o.x.p)}`; }
 function gsSaving(i, b) { if (!b || b.diff == null) return 0; return r2(b.diff * (i.u === 'pz' ? (i.pk || 1) * i.q : i.q)); }
 function gsCmpNote(i) { const b = gsBetter(i); if (b && b.diff != null) toast(`💡 ${i.n}: da ${b.o.s.n} costa ${eur(b.diff)} in meno (${eur(b.o.x.p)})`); else if (b) toast(`💡 ${i.n} da ${b.o.s.n} costa ${eur(b.o.x.p)}`); }
+// quanto costerebbe la lista in ogni negozio, con gli ultimi prezzi conosciuti
+function gsWhere(sid) {
+  const list = gsItems(sid).filter(i => i.st > 0), stores = {}, mix = [];
+  const qty = i => (i.u === 'pz' ? i.q * (i.pk || 1) : i.q);
+  for (const i of list) {
+    const opts = [];
+    const me = gsUnitP(i); if (me) opts.push({s: i.s, x: i, line: r2(me.v * qty(i))});
+    for (const o of gsElsewhere(i)) if (!me || o.up.u === me.u) opts.push({s: o.s.id, x: o.x, line: r2(o.up.v * (me ? qty(i) : (o.x.u === 'pz' ? i.q * (o.x.pk || 1) : i.q)))});
+    for (const o of opts) { const t = stores[o.s] = stores[o.s] || {tot: 0, n: 0, items: {}}; if (t.items[i.id] == null) { t.items[i.id] = o.line; t.tot = r2(t.tot + o.line); t.n++; } }
+    opts.sort((a, b) => a.line - b.line); mix.push({i, best: opts[0] || null, opts});
+  }
+  return {list, stores, mix};
+}
+function openGsWhere(sid) {
+  const W = gsWhere(sid), here = W.stores[sid] || {tot: 0, n: 0, items: {}}, N = W.list.length;
+  const rows = Object.entries(W.stores).map(([k, t]) => {
+    const common = Object.keys(t.items).filter(id => here.items[id] != null), a = r2(common.reduce((x, id) => x + t.items[id], 0)), b = r2(common.reduce((x, id) => x + here.items[id], 0));
+    return {k, t, common: common.length, diff: r2(a - b), miss: W.list.filter(i => t.items[i.id] == null).map(i => i.n)};
+  }).sort((x, y) => (y.t.n - x.t.n) || (x.t.tot - y.t.tot));
+  const others = rows.filter(r => r.k !== sid && r.common > 0).sort((x, y) => x.diff - y.diff), best = others[0];
+  const mixOk = W.mix.filter(m => m.best), mixTot = r2(mixOk.reduce((a, m) => a + m.best.line, 0)), mixHere = r2(mixOk.reduce((a, m) => a + (here.items[m.i.id] != null ? here.items[m.i.id] : m.best.line), 0));
+  const mixStores = [...new Set(mixOk.map(m => m.best.s))], toMove = mixOk.filter(m => m.best.s !== sid && here.items[m.i.id] != null && m.best.line < here.items[m.i.id] - 0.005);
+  const verdict = !best ? `Nessun altro negozio ha ancora prezzi per questi prodotti. Inserisci i prezzi anche nelle liste degli altri negozi e qui vedrai il confronto.`
+    : best.diff < -0.005 ? `<b class="g">Conviene ${esc(gsStore(best.k).n)}</b>: sui ${best.common} prodotti che hanno un prezzo in entrambi spendi <b>${eur(-best.diff)} in meno</b> che da ${esc(gsStore(sid).n)}.`
+    : `<b class="g">Conviene restare da ${esc(gsStore(sid).n)}</b>: gli altri negozi costano uguale o di più sui prodotti in comune.`;
+  return openSheet(`<h3 class="sh-title">🧭 Dove conviene questa lista?</h3><p class="sh-sub">${N} prodotti della lista ${esc(gsStore(sid).n)}, con gli ultimi prezzi che conosci in ogni negozio.</p>
+    <div class="card tight" style="font-size:14.5px;line-height:1.5">${verdict}</div>
+    <div class="h-label" style="margin:12px 4px 6px">Tutta la lista negozio per negozio</div><div class="card tight">${rows.map(r => `<div class="gr-row"><div class="gs-bl"><span class="ell"><i class="gs-dot" style="display:inline-block;background:${esc(gsStore(r.k).c)}"></i> <b>${esc(gsStore(r.k).n)}</b>${r.k === sid ? ' <small class="m">· questa lista</small>' : ''}</span><b class="num">${eur(r.t.tot)}</b></div>
+      <div class="gs-s ell" style="margin-top:2px">${r.t.n}/${N} prodotti con prezzo${r.k !== sid && r.common ? ` · sui ${r.common} in comune <span class="${r.diff < 0 ? 'g' : r.diff > 0 ? 'r' : 'm'}">${r.diff < 0 ? '−' : r.diff > 0 ? '+' : ''}${eur(Math.abs(r.diff))}</span>` : ''}</div>
+      ${r.miss.length ? `<div class="gs-s ell" style="margin-top:2px">Senza prezzo: ${esc(r.miss.slice(0, 4).join(', '))}${r.miss.length > 4 ? ` e altri ${r.miss.length - 4}` : ''}</div>` : ''}</div>`).join('')}</div>
+    ${(() => { W.save = r2(toMove.reduce((a, m) => a + here.items[m.i.id] - m.best.line, 0)); return ''; })()}${mixStores.length > 1 && W.save > 0.005 ? `<div class="h-label" style="margin:12px 4px 6px">Il massimo risparmio: ogni prodotto dove costa meno</div><div class="card tight"><div class="gs-bl"><span class="ell">${mixStores.map(k => esc(gsStore(k).n)).join(' + ')}</span><b class="num g">${eur(mixTot)}</b></div>
+      <div class="gs-s" style="margin-top:4px">Spostando ${toMove.length} ${toMove.length === 1 ? 'prodotto' : 'prodotti'} risparmi ${eur(W.save)}, ma fai ${mixStores.length} negozi.</div>
+      ${toMove.length ? `<button class="btn" style="margin-top:10px" data-act="gs-where-mv" data-id="${esc(sid)}">Sposta ${toMove.length === 1 ? 'il prodotto' : `i ${toMove.length} prodotti`}</button>` : ''}</div>` : ''}
+    <p class="ss" style="margin:10px 4px 0">I prezzi possono essere cambiati: accanto a ogni prodotto, nella sua scheda, trovi la data dell’ultimo prezzo di ogni negozio.</p>`);
+}
+async function gsWhereMove(sid) {
+  const W = gsWhere(sid), here = W.stores[sid] || {items: {}}, mv = W.mix.filter(m => m.best && m.best.s !== sid && here.items[m.i.id] != null && m.best.line < here.items[m.i.id] - 0.005);
+  if (!mv.length) return;
+  const by = {}; for (const m of mv) (by[m.best.s] = by[m.best.s] || []).push(m.i.n);
+  if (!(await confirmSheet(`Spostare ${mv.length} prodotti?`, Object.entries(by).map(([k, L]) => `Da ${esc(gsStore(k).n)}: ${esc(L.join(', '))}`).join('<br>'), 'Sposta'))) return;
+  for (const m of mv) { const x = m.best.x; await gsPut(x.id, Object.assign({}, x, {st: 1, q: m.i.u === x.u && (m.i.pk || 1) === (x.pk || 1) ? m.i.q : x.q})); await gsPut(m.i.id, Object.assign({}, m.i, {st: 0})); }
+  $$('#sheets .wrap').filter(w => !w._gs).forEach(w => closeSheet(w)); toast(`${mv.length} prodotti spostati nelle liste dove costano meno`);
+}
 function openGsCmp(sid) {
   const L = gsItems(sid).filter(i => i.st > 0).map(i => ({i, b: gsBetter(i)})).filter(o => o.b && o.b.diff != null);
   const by = {}; for (const o of L) (by[o.b.o.s.id] = by[o.b.o.s.id] || []).push(o);
@@ -6119,6 +6162,7 @@ function gsDraw(w, force) {
         <div class="gs-sugg" id="gs-sugg"></div>
       </div>
       <div class="gs-tot"><span class="ell">Totale lista${inC.n ? ` <small class="m">· nel carrello ${eur(inC.tot)}</small>` : ''}</span><b class="num">${eur(all.tot)}</b></div>
+      ${items.some(i => i.st > 0 && gsElsewhere(i).length) ? `<button class="btn" style="margin-top:10px" data-act="gs-where" data-id="${esc(s.id)}">🧭 Dove conviene questa lista?</button>` : ''}
       ${(() => { const L = items.filter(i => i.st > 0).map(i => ({i, b: gsBetter(i)})).filter(o => o.b && o.b.diff != null); if (!L.length) return ''; const t = r2(L.reduce((a, o) => a + gsSaving(o.i, o.b), 0)); return `<div class="card tight gs-bp" data-act="gs-cmp" data-id="${esc(s.id)}"><div class="gs-bl"><span class="ell">💡 ${L.length} ${L.length === 1 ? 'prodotto costa' : 'prodotti costano'} meno altrove</span><b class="num g">−${eur(t)}</b></div></div>`; })()}
       ${gsBpHTML(gsBpSplit(s.id, inC.n ? [2] : [1, 2]), !!inC.n)}
       ${cart.length ? `<button class="btn primary" data-act="gs-finish" data-id="${esc(s.id)}">✅ Ho finito la spesa</button>` : ''}
@@ -6643,6 +6687,8 @@ function demoShop() {
     {id: 'i_d8', t: 'i', s: 's_mac', n: 'Macinato', q: 0.8, u: 'kg', p: 11.9, pd: d7, st: 1},
     {id: 'i_d9', t: 'i', s: 's_esse', n: 'Latte intero 1 L', q: 1, u: 'pz', p: 1.09, pd: d7, st: 0},
     {id: 'i_d10', t: 'i', s: 's_esse', n: 'Pane', q: 1, u: 'pz', p: 1.6, pd: d7, st: 0},
+    {id: 'i_d11', t: 'i', s: 's_esse', n: 'Zucchero 1 kg', q: 1, u: 'pz', p: 1.15, pd: d7, st: 0},
+    {id: 'i_d12', t: 'i', s: 's_esse', n: 'Pasta 500 g', q: 1, u: 'pz', p: 0.79, pd: d7, st: 0},
     {id: 't_d1', t: 't', s: 's_iper', d: d7, est: 41.2, paid: 46.75, items: [{n: 'Latte intero 1 L', q: 4, u: 'pz', p: 1.15}, {n: 'Pasta 500 g', q: 3, u: 'pz', p: 0.89}, {n: 'Caffè 250 g', q: 1, u: 'pz', p: 3.49}, {n: 'Detersivo piatti', q: 1, u: 'pz', p: 1.79}, {n: 'Mele 1 kg', q: 1, u: 'pz', p: 2.29}, {n: 'Pane', q: 1, u: 'pz', p: null}]}
   ];
   return L.map(x => normShop(x.id, x));
@@ -6682,6 +6728,8 @@ Object.assign(ACT, {
   'gs-qr-open': el => { const s = gsStore(el.dataset.id); if (s && s.qr && /^https?:\/\//i.test(s.qr.u)) window.open(s.qr.u, '_blank', 'noopener'); },
   'gs-finish': el => openGsFinish(el.dataset.id),
   'gs-cmp': el => openGsCmp(el.dataset.id),
+  'gs-where': el => openGsWhere(el.dataset.id),
+  'gs-where-mv': el => gsWhereMove(el.dataset.id),
   'gs-mv': async el => { const i = gsAll().find(x => x.id === el.dataset.id), x = gsAll().find(y => y.id === el.dataset.to); if (!i || !x) return;
     const s2 = gsStore(x.s); if (!(await confirmSheet(`Spostare ${esc(i.n)} da ${esc(s2.n)}?`, `Lo tolgo dalla lista di ${esc((gsStore(i.s) || {}).n || '')} e lo metto in quella di ${esc(s2.n)}.`, 'Sposta'))) return;
     await gsPut(x.id, Object.assign({}, x, {st: 1, q: i.u === x.u && (i.pk || 1) === (x.pk || 1) ? i.q : x.q})); await gsPut(i.id, Object.assign({}, i, {st: 0}));
