@@ -2491,6 +2491,7 @@ function doRender() {
   maybeCatchUp();
   maybeClose();
   try { chTick(); } catch (e) { console.error(e); }
+  $$('#sheets .wrap').forEach(w => { try { if (w._live) liveRefresh(w); else if (w._saldi) { const b = $('#saldi-body', w), h = saldiBody(); if (b && w._sh !== h) { b.innerHTML = h; w._sh = h; } } else if (w._recList || w._aus) { const ae = document.activeElement; if (!(ae && w.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))) (w._recList ? drawRecList : drawAccUses)(w); } } catch (e) { console.error(e); } });
   $$('#sheets .wrap').forEach(w => { if (w._close && !S.preview && (cfg().closed || '') >= w._m) closeSheet(w); if (w._gsDraw) { try { w._gsDraw(); } catch (e) { console.error(e); } } if (w._catInfo) { const bd = $('.ci-body', w), h = catInfoHTML(w._catInfo, w._ciYm); if (bd && h && bd.innerHTML !== h) bd.innerHTML = h; } });
   if (S.anim && S.mode !== 'loading') {
     S.anim = false; v.classList.add('anim'); countUps(v);
@@ -2508,8 +2509,37 @@ function countUps(root) {
 /* ---------------- toast & sheets ---------------- */
 let toastT = 0;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+/* fogli "vivi": quando i dati cambiano (salvi qualcosa in un foglio sopra, arriva un dato dal partner…)
+   i fogli aperti sotto si ridisegnano da soli, senza doverli chiudere e riaprire */
+let SHEET_LIVE = null, SHEET_RB = null;
+const LIVE_SAME = {};
+function liveWrap(f) {
+  if (f._live) return f;
+  const g = function (...a) { const prev = SHEET_LIVE; SHEET_LIVE = {f, a}; try { return f.apply(this, a); } finally { SHEET_LIVE = prev; } };
+  g._live = true; return g;
+}
+function liveRefresh(w) {
+  if (!w._live || !w.classList.contains('open') || w._rbBusy) return;
+  const ae = document.activeElement;
+  if (ae && w.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return;
+  w._rbBusy = true; w._rbHit = false; SHEET_RB = w;
+  try { w._live.f.apply(null, w._live.a); } catch (e) { if (e !== LIVE_SAME) console.error(e); }
+  finally { SHEET_RB = null; w._rbBusy = false; }
+  if (!w._rbHit) closeSheet(w); // la cosa mostrata non esiste più (es. persona o movimento eliminati)
+}
 function openSheet(html) {
-  const w = document.createElement('div'); w.className = 'wrap';
+  if (SHEET_RB) {
+    const w = SHEET_RB; SHEET_RB = null; w._rbHit = true;
+    if (w._html === html) throw LIVE_SAME;
+    const sh = $('.sheet', w), sc = $('.sc', w), top = sh ? sh.scrollTop : 0, keep = {};
+    $$('input[id], select[id], textarea[id]', sc).forEach(e => { if (e.type === 'checkbox' || e.type === 'radio') { if (e.checked !== e.defaultChecked) keep[e.id] = {c: e.checked}; } else if (e.tagName === 'SELECT' ? [...e.options].some(o => o.selected !== o.defaultSelected) : e.value !== e.defaultValue) keep[e.id] = {v: e.value}; });
+    sc.innerHTML = html; w._html = html;
+    for (const [id, k] of Object.entries(keep)) { const e = sc.querySelector('#' + CSS.escape(id)); if (!e) continue; if ('c' in k) e.checked = k.c; else e.value = k.v; }
+    if (sh) sh.scrollTop = top;
+    return w;
+  }
+  const w = document.createElement('div'); w.className = 'wrap'; w._html = html;
+  if (SHEET_LIVE) { w._live = SHEET_LIVE; SHEET_LIVE = null; }
   w.innerHTML = `<div class="bd" data-act="close-sheet"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><button class="x" data-act="close-sheet" aria-label="Chiudi">✕</button><div class="sc">${html}</div></div>`;
   $('#sheets').appendChild(w);
   requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add('open')));
@@ -4240,14 +4270,14 @@ async function saveLoan(w) {
     const name = (c.people.find(x => x.id === pid) || {n: l.n.trim()}).n;
     c.goals.push({id: 'g' + newId().slice(-7), type: 'debt', kind: 'person', pid, n: 'Debito con ' + name, sub: 'Verso una persona · niente rate', start: a, cur: a, rata: 0, taeg: 0, plan: l.due || '', target: 0, cat: ''});
     if (await saveConfig(c) === false) return;
-    closeAll(); toast(`Debito con ${name} nel piano debiti ✓`); S.anim = true; render(); return;
+    closeSheet(w); toast(`Debito con ${name} nel piano debiti ✓`); S.anim = true; render(); return;
   }
   if (l.type === 'new' && l.done) {
     let pid0 = l.pid;
     if (pid0 === '__new') { const c = clone(cfg()); pid0 = 'p' + newId().slice(-7); c.people = (c.people || []).concat({id: pid0, n: l.n.trim()}); if (await saveConfig(c) === false) return; }
     const nm = (personOf(pid0) || {n: l.n.trim()}).n, d0 = l.d && l.d <= today() ? l.d : today();
     const m0 = String(l.m || '').trim();
-    closeSheet(w); $$('#sheets .wrap[data-loans]').forEach(x => closeSheet(x));
+    closeSheet(w);
     const tw = openTx({_new: true, kind: 'out', a: String(a).replace('.', ','), cat: 'fuori', note: 'Prestito a ' + nm + (m0 ? ' · ' + m0 : '') + (apprName() ? ' · sì di ' + apprName() + ' a voce' : ''), d: d0, acc: l.acc || mainAcc(), to: 'Fondo casa', xb: false, src: '', loan: true, lpid: pid0, ldue: l.due || ''});
     setTimeout(() => saveTx(tw), 60); return;
   }
@@ -4264,7 +4294,7 @@ async function saveLoan(w) {
     closeSheet(w); toast(`${name}: ${eur(a)} nel registro ✓`); S.anim = true; render(); return;
   }
   if (await addWait({type: 'loan', desc: 'Prestito a ' + name + (String(l.m || '').trim() ? ' · ' + String(l.m).trim() : ''), a, cat: 'fuori', acc: l.acc, need: 'need', pid, due: l.due || '', until: Date.now()}) === false) return;
-  closeSheet(w); $$('#sheets .wrap[data-loans]').forEach(x => closeSheet(x)); toast(`${sentMsg()} 🤝`); S.anim = true; render();
+  closeSheet(w); toast(`${sentMsg()} 🤝`); S.anim = true; render();
 }
 function openLoanRepay(pid) {
   const x = personOf(pid); if (!x) return; const b = personBal(pid);
@@ -4603,7 +4633,7 @@ const ACT = {
   'cu-save': el => saveCatchUp(el.closest('.wrap'), false),
   'cu-skip': el => saveCatchUp(el.closest('.wrap'), true),
   'backup-skip': () => { saveStateField({lastBackup: today()}); render(); },
-  'loan-exp': async el => { const w = el.closest('.wrap'), c = clone(cfg()), x = (c.people || []).find(p => p.id === el.dataset.id); if (!x) return; x.exp = $('#lp-exp', w).value || ''; if (await saveConfig(c) === false) return; toast(x.exp ? `Rientro previsto il ${dateShort(x.exp)} ✓` : 'Data tolta'); closeAll(); render(); },
+  'loan-exp': async el => { const w = el.closest('.wrap'), c = clone(cfg()), x = (c.people || []).find(p => p.id === el.dataset.id); if (!x) return; x.exp = $('#lp-exp', w).value || ''; if (await saveConfig(c) === false) return; toast(x.exp ? `Rientro previsto il ${dateShort(x.exp)} ✓` : 'Data tolta'); render(); },
   'seen-ok': el => { const seen = Object.assign({}, (S.real.state || {}).seenPlan || {}); for (const kv of (el.dataset.ids || '').split(';')) { const [k, v] = kv.split('='); if (k) seen[k] = v; } saveSeen(seen); render(); },
   loans: () => openLoans(),
   'loan-person': el => openLoanPerson(el.dataset.id),
@@ -4612,8 +4642,8 @@ const ACT = {
   'loan-repay': el => openLoanRepay(el.dataset.id),
   'loan-repay-go': async el => { const w = el.closest('.wrap'), pid = el.dataset.id, x = personOf(pid); const a = parseAmt($('#lr-a', w).value); if (!(a > 0)) { toast('Inserisci l\u2019importo'); return; }
     if (await addTx({kind: 'in', a, cat: 'Rientro prestito', pid, acc: $('#lr-acc', w).value, d: $('#lr-d', w).value || today(), xb: true, note: 'Rientro da ' + (x ? x.n : '')}) === false) return;
-    closeAll(); buzz(15); toast(`+${eur(a)} ai debiti ✓`); S.anim = true; render(); },
-  'loan-del': async el => { const t = D().tx.find(x => x.id === el.dataset.id); if (!t) return; if (!(await confirmSheet('Elimini questo movimento?', `${t.kind === 'in' ? 'Rientro' : 'Prestito'} di ${eur(t.a)} del ${dateShort(t.d)}.${t.kind === 'out' ? ' Esce anche dalle spese del mese.' : ''}`, 'Elimina', true))) return; await del('tx', t.id); closeAll(); toast('Eliminato'); render(); },
+    closeSheet(w); buzz(15); toast(`+${eur(a)} ai debiti ✓`); S.anim = true; render(); },
+  'loan-del': async el => { const t = D().tx.find(x => x.id === el.dataset.id); if (!t) return; if (!(await confirmSheet('Elimini questo movimento?', `${t.kind === 'in' ? 'Rientro' : 'Prestito'} di ${eur(t.a)} del ${dateShort(t.d)}.${t.kind === 'out' ? ' Esce anche dalle spese del mese.' : ''}`, 'Elimina', true))) return; await del('tx', t.id); toast('Eliminato'); render(); },
   'yearly-save': async el => { const w = el.closest('.wrap'); const c = clone(cfg()); c.yearly = $$('[data-yrow]', w).map(r => ({n: $('[data-yn]', r).value.trim() || 'Entrata', a: parseAmt($('[data-ya]', r).value) || 0, mm: $('[data-ym]', r).value})).filter(y => y.a > 0); if (await saveConfig(c) === false) return; closeSheet(w); toast('Entrate aggiornate ✓'); S.anim = true; render(); },
   'ext-go': el => saveExt(el.closest('.wrap'), el.dataset.id),
   'rule-edit': el => openRule(el.dataset.n),
@@ -8136,6 +8166,8 @@ function goalBoot() {
   }, 5000);
 }
 
+// fogli che si aggiornano da soli quando cambiano i dati
+openLoans = liveWrap(openLoans); openLoanPerson = liveWrap(openLoanPerson); openInArrivo = liveWrap(openInArrivo); openFutRecs = liveWrap(openFutRecs); openCushion = liveWrap(openCushion); openGsCards = liveWrap(openGsCards); openGsCard = liveWrap(openGsCard); openGsWhere = liveWrap(openGsWhere); openGsCmp = liveWrap(openGsCmp); chBoard = liveWrap(chBoard); openSit = liveWrap(openSit); goalList = liveWrap(goalList); openStress = liveWrap(openStress); openTxMenu = liveWrap(openTxMenu);
 boot();
 })();
 </script>
