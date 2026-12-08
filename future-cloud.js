@@ -448,7 +448,7 @@
         const {data: last} = await sb.from('backups').select('created_at').eq('space_id', spaceId).order('created_at', {ascending: false}).limit(1);
         if (last && last[0] && Date.now() - new Date(last[0].created_at).getTime() < 7 * 864e5) return {ok: true, skipped: true};
       }
-      const all = {}; for (const c of ['app', 'tx', 'shifts', 'waits']) { if (!loaded[c]) await load(c); all[c] = cache[c] || {}; }
+      const all = {}; for (const c of ['app', 'tx', 'shifts', 'waits', 'shop']) { if (!loaded[c]) await load(c); all[c] = cache[c] || {}; }
       const {error} = await sb.from('backups').insert({space_id: spaceId, data: all, by_user: session.user.id, docs: Object.values(all).reduce((n, m) => n + Object.keys(m).length, 0)});
       if (error) return {ok: false, error: error.message};
       const {data: list} = await sb.from('backups').select('id').eq('space_id', spaceId).order('created_at', {ascending: false});

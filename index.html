@@ -681,6 +681,50 @@ details.gdet>summary::-webkit-details-marker{display:none}
 details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 @media print{body.printing-report>*:not(#sheets){display:none!important}body.printing-report #sheets .wrap:not(:last-child){display:none}body.printing-report .bd,body.printing-report .grab,body.printing-report .x,body.printing-report .row2{display:none!important}body.printing-report .sheet{position:static!important;transform:none!important;max-height:none!important;overflow:visible!important;background:#fff!important;color:#111!important;box-shadow:none!important}body.printing-report #sheets .wrap{position:static!important}body.printing-report .card,body.printing-report .vrule{background:#f4f4f6!important;color:#111!important;border-color:#ddd!important}}
 @keyframes dnfade{from{opacity:0}to{opacity:1}}
+/* lista della spesa e carte fedeltà */
+.gs-home{display:flex;align-items:center;gap:12px;padding:14px 16px!important;cursor:pointer}
+.gs-chips{display:flex;flex-wrap:wrap;gap:6px}
+.gs-chips .chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.gs-chips .chip small{opacity:.7;font-weight:700}
+.gs-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.gs-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.gs-acts .btn{min-height:48px;font-size:14.5px;white-space:nowrap;padding:12px 8px}
+.gs-qr{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted);margin:-4px 2px 12px}
+.gs-bud{margin-bottom:10px}.gs-bl{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.gs-bl b{white-space:nowrap}
+.gs-list{padding:8px 14px!important}.gs-h{padding:8px 2px 2px}
+.gs-row{display:flex;align-items:center;gap:10px;padding:9px 0}.gs-row+.gs-row{border-top:1px solid rgba(255,255,255,.05)}
+.gs-ck{width:28px;height:28px;border-radius:10px;border:2px solid var(--stroke2);background:none;display:grid;place-items:center;font-size:14px;font-weight:900;flex:none;color:#04130c;padding:0}
+.gs-row.on .gs-ck{background:var(--green);border-color:var(--green)}
+.gs-mid{flex:1;min-width:0;cursor:pointer}.gs-n{font-weight:650;font-size:15px}.gs-s{font-size:12px;color:var(--muted);margin-top:2px}
+.gs-row.on .gs-n{color:var(--muted);text-decoration:line-through}
+.gs-v{white-space:nowrap;font-size:15px;cursor:pointer}.gs-pbtn{flex:none;color:var(--amber);border-color:rgba(255,181,71,.4)}
+.gs-empty{color:var(--muted);font-size:13.5px;padding:10px 2px}
+.gs-add{display:flex;gap:8px;align-items:center;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07)}
+.gs-add input{flex:1;min-width:0;border:1px solid var(--stroke2);background:rgba(255,255,255,.05);color:var(--text);border-radius:14px;padding:11px 12px;font-size:16px;outline:none}
+.gs-add input:focus{border-color:rgba(46,229,157,.6)}.gs-add .btn{width:46px;height:44px;padding:0;font-size:20px}
+.gs-sugg{margin:8px 0 4px}.gs-sugg:empty{display:none}.gs-sugg .chipbtn{font-size:12.5px;padding:7px 11px}
+.gs-tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:12px 6px 0;font-weight:700;font-size:15px}.gs-tot b{font-size:18px;white-space:nowrap}
+.gs-trip{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 2px;font-size:14px}.gs-trip+.gs-trip{border-top:1px solid rgba(255,255,255,.05)}.gs-trip>span{min-width:0}.gs-trip b{white-space:nowrap}
+.gs-sw{display:flex;flex-wrap:wrap;gap:8px}.gs-c{width:34px;height:34px;border-radius:12px;border:2px solid transparent;background:var(--c);padding:0}.gs-c.on{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
+.gs-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:6px}
+.gs-card{position:relative;aspect-ratio:1.586;border-radius:16px;border:1px solid var(--stroke2);background:color-mix(in srgb,var(--c) 30%,#111);overflow:hidden;padding:0;display:grid;place-items:center;color:#fff}
+.gs-card.first{grid-column:1/-1;border-color:var(--green)}
+.gs-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gs-cn{font-size:22px;font-weight:800;letter-spacing:-.02em;padding:0 12px;max-width:100%}
+.gs-cl{position:absolute;left:0;right:0;bottom:0;padding:6px 10px;font-size:12px;font-weight:700;text-align:left;background:linear-gradient(0deg,rgba(0,0,0,.7),transparent)}
+.gs-show{background:#fff;border-radius:18px;padding:14px 10px;text-align:center;margin:6px 0 4px}
+.gs-bc{width:100%;height:auto;display:block;max-height:220px}
+.gs-bcnum{color:#000;font-family:ui-monospace,Menlo,monospace;font-size:24px;letter-spacing:2px;padding:6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gs-bcw svg{width:100%;height:auto;max-height:240px}
+.gs-ph{width:100%;max-height:260px;object-fit:contain;border-radius:14px;margin:8px 0;display:block;background:#111}
+.gf-tx{display:flex;align-items:center;gap:10px;padding:10px 2px;font-size:14px;cursor:pointer}.gf-tx+.gf-tx{border-top:1px solid rgba(255,255,255,.05)}
+.gf-tx input{width:20px;height:20px;accent-color:var(--green);flex:none}.gf-tx b{white-space:nowrap}
+.gf-p{width:120px;flex:none}.gf-p input{font-size:16px!important}
+@media (min-width:1100px){
+  #sheets .sheet:has(.gs-grid){width:min(1180px,95vw);padding:14px 32px 28px}
+  .gs-grid{display:grid;grid-template-columns:260px minmax(0,1fr) 300px;gap:22px;align-items:start}
+  .gs-side .gs-chips{flex-direction:column;align-items:stretch}.gs-side .gs-chips .chip{justify-content:flex-start}
+  .gs-acts{grid-template-columns:1fr}
+  .gs-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
@@ -845,7 +889,7 @@ const reqOf = w => w.who || other(w.appr);
 const S = {
   mode: 'loading',           // loading | db | local
   preview: false,
-  real: {config: null, tx: [], shifts: [], waits: []},
+  real: {config: null, tx: [], shifts: [], waits: [], shop: []},
   demo: null,
   tab: 'home', ym: curYM(), canWrite: true, uid: '', names: {}, status: 'loading',
   filter: 'all', q: '', anim: true, decided: false
@@ -885,7 +929,7 @@ function normTx(id, x) {
 function normShift(id, x) { x = x || {}; return {id, m: String(x.m || ''), from: String(x.from || ''), to: String(x.to || ''), a: Math.abs(r2(x.a)), why: String(x.why || ''), tx: String(x.tx || ''), cv: x.cv ? 1 : 0, who: String(x.who || ''), by: String(x.by || ''), ts: +x.ts || 0}; }
 function normWait(id, x) { x = x || {}; return {id, type: ['next', 'loan', 'extra', 'over', 'goal'].includes(x.type) ? x.type : '48h', desc: String(x.desc || ''), a: Math.abs(r2(x.a)), cat: String(x.cat || 'fuori'), acc: String(x.acc || mainAcc()), need: x.need === 'rinv' ? 'rinv' : 'need', until: +x.until || 0, pid: String(x.pid || ''), due: String(x.due || ''), xb: x.xb ? 1 : 0, gid: String(x.gid || ''),
   who: String(x.who || ''), appr: String(x.appr || ''), st: ['ok', 'no'].includes(x.st) ? x.st : 'ask', dby: String(x.dby || ''), dts: +x.dts || 0, dnote: String(x.dnote || ''), by: String(x.by || ''), ts: +x.ts || 0}; }
-const NORM = {tx: normTx, shifts: normShift, waits: normWait};
+const NORM = {tx: normTx, shifts: normShift, waits: normWait, shop: (id, x) => normShop(id, x)};
 
 /* ---------------- calculations ---------------- */
 const budgets = () => cfg().budgets;
@@ -1536,10 +1580,10 @@ function loadLocal() {
     const raw = lsGet(LS_KEY); if (!raw) return;
     const o = JSON.parse(raw);
     S.real.config = normConfig(o.config);
-    for (const c of ['tx', 'shifts', 'waits']) S.real[c] = (o[c] || []).map(x => NORM[c](x.id || newId(), x));
+    for (const c of ['tx', 'shifts', 'waits', 'shop']) S.real[c] = (o[c] || []).map(x => NORM[c](x.id || newId(), x));
   } catch (e) {}
 }
-function saveLocal() { lsSet(LS_KEY, JSON.stringify({config: S.real.config, tx: S.real.tx, shifts: S.real.shifts, waits: S.real.waits})); }
+function saveLocal() { lsSet(LS_KEY, JSON.stringify({config: S.real.config, tx: S.real.tx, shifts: S.real.shifts, waits: S.real.waits, shop: S.real.shop})); }
 function upsertMem(store, coll, id, doc) { const arr = store[coll]; const o = NORM[coll](id, doc); const i = arr.findIndex(x => x.id === id); if (i >= 0) arr[i] = o; else arr.push(o); }
 function canWriteNow() { if (S.preview) return true; if (!S.canWrite) { toast('Sola lettura: non hai il permesso di modifica'); return false; } return true; }
 async function dbErr(e, retry) {
@@ -1740,7 +1784,7 @@ function makeDemo() {
   }
   shifts.push(normShift(newId(), {m: cur, from: 'svago', to: 'auto', a: 15, why: 'Copertura sforamento', by: 'demo-a', ts: 1}));
   waits.push(normWait(newId(), {type: '48h', desc: 'Friggitrice ad aria', a: 89, cat: 'fuori', until: Date.now() + 31 * 3600e3 + 12 * 60e3, who: 'Giulia', appr: 'Marco', st: 'ask', by: 'demo-m', ts: Date.now()}));
-  return {config: c, tx, shifts, waits};
+  return {config: c, tx, shifts, waits, shop: demoShop()};
 }
 const DEMO_NAMES = {'demo-a': 'Marco', 'demo-m': 'Giulia'};
 const DEMO_RECS = [
@@ -1835,7 +1879,7 @@ function homeHTML() {
   if (isCur) {
     const todo = todoHTML(), alerts = liveGoalsHomeHTML() + revHTML() + firstStepsHTML() + annualSoonHTML() + chHomeHTML() + sitAlertHTML() + cushionAlertsHTML() + planAlertsHTML() + waitsH;
     const qb = `<div class="hqb"><button class="btn mt0 hqb-ask" data-act="ask">Posso comprarlo?</button><button class="btn primary mt0 hqb-add" data-act="add">＋ Registra</button></div>`;
-    return `<div class="homewrap hw-cur">${heroHTML()}${alerts}${todo || `<div class="card tight stag hdone" style="--i:2">✓ ${alerts.trim() ? 'Nessun pagamento da fare' : 'Niente da fare: tutto in ordine'}</div>`}${flexLeftHTML(st)}${recentHTML()}${monthLineHTML(ym, st)}<button class="btn ghost mt0 hmore" data-act="tab" data-tab="bil">📊 Previsione e situazione ›</button>${qb}</div>`;
+    return `<div class="homewrap hw-cur">${heroHTML()}${alerts}${todo || `<div class="card tight stag hdone" style="--i:2">✓ ${alerts.trim() ? 'Nessun pagamento da fare' : 'Niente da fare: tutto in ordine'}</div>`}${shopHomeHTML()}${flexLeftHTML(st)}${recentHTML()}${monthLineHTML(ym, st)}<button class="btn ghost mt0 hmore" data-act="tab" data-tab="bil">📊 Previsione e situazione ›</button>${qb}</div>`;
   }
   return `<div class="homewrap"><div class="hw-top">${(isCur ? liveGoalsHomeHTML() + revHTML() + firstStepsHTML() + annualSoonHTML() + chHomeHTML() + sitAlertHTML() + cushionAlertsHTML() + planAlertsHTML() : '') + (fut ? '' : waitsH)}</div>${kpisHTML(ym, st)}${isCur ? `<div class="hw-mid">${forecastHTML() + sitCardHTML()}</div>` : ''}<div class="hw-todo">${isCur ? todoHTML() : fut ? agendaHTML(ym) : ''}</div>${btns}</div>`;
 }
@@ -2435,7 +2479,7 @@ function doRender() {
   maybeCatchUp();
   maybeClose();
   try { chTick(); } catch (e) { console.error(e); }
-  $$('#sheets .wrap').forEach(w => { if (w._close && !S.preview && (cfg().closed || '') >= w._m) closeSheet(w); if (w._catInfo) { const bd = $('.ci-body', w), h = catInfoHTML(w._catInfo, w._ciYm); if (bd && h && bd.innerHTML !== h) bd.innerHTML = h; } });
+  $$('#sheets .wrap').forEach(w => { if (w._close && !S.preview && (cfg().closed || '') >= w._m) closeSheet(w); if (w._gsDraw) { try { w._gsDraw(); } catch (e) { console.error(e); } } if (w._catInfo) { const bd = $('.ci-body', w), h = catInfoHTML(w._catInfo, w._ciYm); if (bd && h && bd.innerHTML !== h) bd.innerHTML = h; } });
   if (S.anim && S.mode !== 'loading') {
     S.anim = false; v.classList.add('anim'); countUps(v);
     clearTimeout(animT); animT = setTimeout(() => v.classList.remove('anim'), 1600);
@@ -2467,7 +2511,7 @@ function layoutSheet(w) {
     const tgt = [sc, ...[...sc.children].filter(x => x.tagName === 'DIV' && !x.classList.contains('row2'))].reduce((m, x) => (x.children.length > m.children.length ? x : m), sc);
     const form = sc.querySelectorAll('.fld').length >= 3 || sc.querySelector('.cats') || sc.querySelector('#mc-list');
     sh.classList.remove('wide2', 'wide1'); $$('.cols2', sc).forEach(x => x.classList.remove('cols2')); sc.classList.remove('cols2');
-    if (innerWidth < 1100 || form) return;
+    if (innerWidth < 1100 || form || sc.querySelector('.gs-grid, .gs-cards, .gs-show, #gf-body')) return;
     const many = sc.querySelectorAll('*').length >= 20;
     if (many) sh.classList.add('wide1');
     if (sh.scrollHeight > sh.clientHeight + 4 && tgt.children.length > 2) {
@@ -3754,7 +3798,7 @@ async function saveBackup() {
   toast('Backup pronto ✓'); render();
 }
 function openExport() {
-  const data = JSON.stringify({app: 'Future', exportedAt: new Date().toISOString(), config: cfg(), tx: D().tx, shifts: D().shifts, waits: D().waits}, null, 1);
+  const data = JSON.stringify({app: 'Future', exportedAt: new Date().toISOString(), config: cfg(), tx: D().tx, shifts: D().shifts, waits: D().waits, shop: D().shop || []}, null, 1);
   const w = openSheet(`<h3 class="sh-title">Esporta</h3><p class="sh-sub">${D().tx.length} movimenti. Copia il testo e salvalo in una nota o in un file.</p><label class="fld"><textarea id="ex-t" readonly>${esc(data)}</textarea></label><button class="btn primary" data-act="ex-copy">Copia</button>`);
   w._data = data;
 }
@@ -3774,7 +3818,7 @@ async function doImport(w) {
   closeSheet(w); toast('Importo…');
   if ($('#im-cfg', w).checked && o.config) await saveConfig(o.config);
   let n = 0;
-  for (const c of ['tx', 'shifts', 'waits']) for (const x of (o[c] || [])) {
+  for (const c of ['tx', 'shifts', 'waits', 'shop']) for (const x of (o[c] || [])) {
     const id = String(x.id || newId()).replace(/[^A-Za-z0-9_\-.~:@+]/g, '').slice(0, 60) || newId();
     const ok = await put(c, id, stripId(NORM[c](id, x))); if (ok === false) { toast('Import interrotto'); return; } n++;
     if (B.kind === 'db' && !S.preview && n % 20 === 0) await sleep(250);
@@ -5846,6 +5890,495 @@ function assetsTodo(add) {
   add(80, '🏷️', '#8E8E98', 'Aggiorna il valore dei beni', `${esc(old.n)}: ultimo valore del ${dateShort(old.d)}`, `<button class="btn sm primary" data-act="asset-edit" data-id="${esc(old.id)}">Aggiorna</button><button class="btn sm ghost" data-act="assets-skip" aria-label="Non ora">✕</button>`);
 }
 
+/* ---------------- lista della spesa e carte fedeltà ---------------- */
+// Collezione «shop»: negozi (t:'s'), prodotti (t:'i'), spese chiuse (t:'t'). Condivisa con il partner come il resto dello spazio.
+// Prodotto: st 0 = conosciuto (non serve ora), 1 = da prendere, 2 = nel carrello.
+const GS_COLORS = ['#E8504F', '#2EA3F2', '#FFB547', '#2EE59D', '#9C8CFF', '#FF8A5B', '#4FD1C5', '#F06BA8', '#8E8E98'];
+const GS_UNITS = [['pz', 'pezzi'], ['kg', 'kg'], ['g', 'grammi'], ['l', 'litri']];
+function normShop(id, x) {
+  x = x || {}; const t = ['s', 'i', 't'].includes(x.t) ? x.t : (id.startsWith('s_') ? 's' : id.startsWith('t_') ? 't' : 'i');
+  const base = {id, t, ts: +x.ts || 0, by: String(x.by || '')};
+  if (t === 's') {
+    const c = x.card && typeof x.card === 'object' ? x.card : null;
+    return Object.assign(base, {n: String(x.n || 'Negozio'), c: String(x.c || GS_COLORS[0]), cat: String(x.cat || ''), ord: +x.ord || 0,
+      card: c && (c.code || c.ph) ? {code: String(c.code || '').replace(/\s+/g, ''), fmt: String(c.fmt || ''), ph: typeof c.ph === 'string' && c.ph.startsWith('data:image/') ? c.ph : ''} : null,
+      qr: x.qr && x.qr.u ? {u: String(x.qr.u).slice(0, 2000), d: String(x.qr.d || '')} : null});
+  }
+  if (t === 't') return Object.assign(base, {s: String(x.s || ''), d: /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : today(), est: r2(x.est), paid: r2(x.paid), tx: Array.isArray(x.tx) ? x.tx.map(String) : [],
+    items: Array.isArray(x.items) ? x.items.slice(0, 200).map(i => ({n: String(i.n || ''), q: +i.q || 1, u: String(i.u || 'pz'), p: i.p == null || i.p === '' ? null : r2(i.p)})) : [], noP: +x.noP || 0, qr: String(x.qr || '').slice(0, 2000)});
+  return Object.assign(base, {s: String(x.s || ''), n: String(x.n || 'Prodotto'), q: Math.max(0.001, +x.q || 1), u: GS_UNITS.some(u => u[0] === x.u) ? x.u : 'pz',
+    p: x.p == null || x.p === '' || !isFinite(+x.p) ? null : Math.max(0, r2(x.p)), pd: /^\d{4}-\d{2}-\d{2}$/.test(x.pd) ? x.pd : '',
+    ph: Array.isArray(x.ph) ? x.ph.filter(h => h && isFinite(+h.p)).slice(-8).map(h => ({p: r2(h.p), d: String(h.d || '')})) : [],
+    st: [0, 1, 2].includes(+x.st) ? +x.st : 1, lb: String(x.lb || '')});
+}
+const gsAll = () => ((D() && D().shop) || []);
+const gsStores = () => gsAll().filter(x => x.t === 's').sort((a, b) => (a.ord - b.ord) || a.n.localeCompare(b.n));
+const gsStore = id => gsAll().find(x => x.t === 's' && x.id === id) || null;
+const gsItems = sid => gsAll().filter(x => x.t === 'i' && x.s === sid);
+const gsTrips = sid => gsAll().filter(x => x.t === 't' && (!sid || x.s === sid)).sort((a, b) => b.d.localeCompare(a.d) || b.ts - a.ts);
+const gsLine = i => (i.p == null ? null : r2(i.p * i.q));
+const gsQty = i => (i.u === 'pz' ? (i.q === 1 ? '1' : nf0.format(i.q)) : String(r2(i.q)).replace('.', ',') + ' ' + i.u);
+const gsPer = i => (i.u === 'pz' ? eur(i.p) : eur(i.p) + '/' + i.u);
+function gsCat(s) { const k = s && s.cat; if (k && bud(k)) return k; if (bud('spesa')) return 'spesa'; const b = budgets().find(x => !x.auto && !x.l); return b ? b.k : ''; }
+function gsTot(sid, sts) { const L = gsItems(sid).filter(i => sts.includes(i.st)); return {tot: r2(L.reduce((a, i) => a + (gsLine(i) || 0), 0)), noP: L.filter(i => i.p == null).length, n: L.length}; }
+const gsPut = (id, doc) => put('shop', id, Object.assign(stripId(normShop(id, doc)), {by: S.uid || doc.by || '', ts: Date.now()}));
+function gsCurId(w) { const L = gsStores(); if (w && w._gs && gsStore(w._gs.s)) return w._gs.s; const last = lsGet('future_gs_store'); if (last && gsStore(last)) return last; const withItems = L.find(s => gsItems(s.id).some(i => i.st > 0)); return (withItems || L[0] || {}).id || ''; }
+
+/* ---- Home ---- */
+function shopHomeHTML() {
+  if (S.mode === 'loading') return '';
+  const L = gsAll().filter(x => x.t === 'i' && x.st > 0), cart = L.filter(i => i.st === 2).length, tot = r2(L.reduce((a, i) => a + (gsLine(i) || 0), 0));
+  const stores = [...new Set(L.map(i => i.s))].map(gsStore).filter(Boolean);
+  const sub = !L.length ? 'Vuota · aggiungi cosa serve, per negozio' : `${L.length - cart} da prendere${cart ? ` · ${cart} nel carrello` : ''}${stores.length ? ' · ' + stores.map(s => s.n).join(', ') : ''}`;
+  return `<div class="card stag gs-home" style="--i:3" data-act="gs-open"><div class="bico" style="--c:#5BD67A">🛒</div><div style="min-width:0;flex:1"><div class="ell" style="font-weight:700;font-size:15.5px">Lista della spesa</div><div class="ell m" style="font-size:12.5px;margin-top:2px">${esc(sub)}</div></div>${tot > 0 ? `<b class="num" style="white-space:nowrap">${eur(tot)}</b>` : ''}<span class="chev" style="color:var(--muted);font-size:22px">›</span></div>`;
+}
+
+/* ---- la lista ---- */
+function openShop(sid) {
+  const w = openSheet('<div class="gs" id="gs-body"></div>');
+  w._gs = {s: sid || gsCurId(), q: ''}; w._gsSig = '';
+  w._gsDraw = () => gsDraw(w);
+  w.addEventListener('input', e => { if (e.target.id === 'gs-q') { w._gs.q = e.target.value; gsSugg(w); } });
+  w.addEventListener('keydown', e => { if (e.target.id === 'gs-q' && e.key === 'Enter') { e.preventDefault(); gsAddTyped(w); } });
+  gsDraw(w, true);
+  return w;
+}
+function gsSig(sid) { return JSON.stringify([gsStores().map(s => [s.id, s.n, s.c, !!s.card, s.qr && s.qr.u]), gsItems(sid).map(i => [i.id, i.n, i.q, i.u, i.p, i.st, i.pd]), gsTrips(sid).slice(0, 3).map(t => t.id), S.ym, renderSeq > 0 ? catStats(curYM()).map(b => b.left).join() : '']); }
+function gsDraw(w, force) {
+  if (!w.isConnected) return;
+  const st = w._gs; if (!gsStore(st.s)) st.s = gsCurId(w);
+  const sig = gsSig(st.s); if (!force && sig === w._gsSig) return; w._gsSig = sig;
+  const body = $('#gs-body', w); if (!body) return;
+  const qEl = $('#gs-q', w), focused = qEl && document.activeElement === qEl;
+  const stores = gsStores(), s = gsStore(st.s);
+  if (!stores.length) {
+    body.innerHTML = `<h3 class="sh-title">🛒 Lista della spesa</h3><p class="sh-sub">Una lista per ogni negozio, condivisa${hasPartner() ? ' con ' + esc(apprName()) : ''}. Ogni prodotto ricorda l’ultimo prezzo: così prima della cassa sai quanto spendi.</p>
+      <label class="fld"><span>Il primo negozio</span><input id="gs-new-n" placeholder="Iper, Esselunga, Lidl…" autocomplete="off"></label>
+      <div class="gs-sw" data-group="gs-col">${GS_COLORS.map((c, i) => `<button class="gs-c ${i ? '' : 'on'}" data-act="pick" data-v="${c}" style="--c:${c}" aria-label="Colore"></button>`).join('')}</div>
+      <button class="btn primary" data-act="gs-store-save" data-id="">Crea la lista</button>`;
+    return;
+  }
+  lsSet('future_gs_store', s.id);
+  const items = gsItems(s.id), need = items.filter(i => i.st === 1).sort((a, b) => a.n.localeCompare(b.n)), cart = items.filter(i => i.st === 2).sort((a, b) => a.n.localeCompare(b.n));
+  const all = gsTot(s.id, [1, 2]), inC = gsTot(s.id, [2]), k = gsCat(s), b = k ? catStats(curYM()).find(x => x.k === k) : null;
+  const left = b ? r2(b.left) : null, after = left == null ? null : r2(left - all.tot);
+  const pct = b && b.eff > 0 ? Math.max(0, Math.min(100, (b.spent + (b.pend || 0)) / b.eff * 100)) : 0, lp = b && b.eff > 0 ? Math.max(0, Math.min(100 - pct, all.tot / b.eff * 100)) : 0;
+  const row = i => { const ln = gsLine(i), prev = i.ph.length ? i.ph[i.ph.length - 1] : null, up = prev && i.p != null && Math.abs(prev.p - i.p) > 0.004;
+    return `<div class="gs-row ${i.st === 2 ? 'on' : ''}"><button class="gs-ck" data-act="gs-tog" data-id="${esc(i.id)}" aria-label="${i.st === 2 ? 'Togli dal carrello' : 'Metti nel carrello'}: ${esc(i.n)}">${i.st === 2 ? '✓' : ''}</button>
+      <div class="gs-mid" data-act="gs-item" data-id="${esc(i.id)}"><div class="gs-n ell">${esc(i.n)}</div><div class="gs-s ell">${i.p == null ? `${gsQty(i)} · <span class="a">prezzo da inserire</span>` : `${gsQty(i)} × ${gsPer(i)}${i.pd ? ' · del ' + dm(i.pd) : ''}${up ? ` · <span class="${i.p > prev.p ? 'a' : 'g'}">era ${eur(prev.p)}</span>` : ''}`}</div></div>
+      ${ln == null ? `<button class="chipbtn gs-pbtn" data-act="gs-price" data-id="${esc(i.id)}">📷 Prezzo</button>` : `<b class="num gs-v" data-act="gs-item" data-id="${esc(i.id)}">${eur(ln)}</b>`}</div>`; };
+  const trips = gsTrips(s.id).slice(0, 3);
+  const others = stores.filter(x => x.id !== s.id && gsItems(x.id).some(i => i.st > 0));
+  body.innerHTML = `<h3 class="sh-title">🛒 Lista della spesa</h3>
+    <div class="gs-grid"><div class="gs-side">
+      <div class="gs-chips">${stores.map(x => { const n = gsItems(x.id).filter(i => i.st > 0).length; return `<button class="chip ${x.id === s.id ? 'on' : ''}" data-act="gs-store" data-id="${esc(x.id)}"><i class="gs-dot" style="background:${esc(x.c)}"></i>${esc(x.n)}${n ? ` <small>${n}</small>` : ''}</button>`; }).join('')}<button class="chip" data-act="gs-store-edit" data-id="">＋ Negozio</button></div>
+      <div class="gs-acts"><button class="btn mt0" data-act="gs-cards" data-id="${esc(s.id)}">💳 Carte</button><button class="btn mt0" data-act="gs-qr" data-id="${esc(s.id)}">🧾 Scontrino QR</button></div>
+      ${s.qr && s.qr.u ? `<div class="gs-qr"><span class="ell">🧾 Scontrino del ${dm(s.qr.d || today())} collegato</span><button class="chipbtn" data-act="gs-qr-open" data-id="${esc(s.id)}">Apri</button></div>` : ''}
+    </div><div class="gs-main">
+      ${b ? `<div class="card tight gs-bud"><div class="gs-bl"><span class="m ell">${esc(b.e)} ${esc(b.n)}: restano</span><b class="num ${left < 0 ? 'r' : 'g'}">${left < 0 ? '−' + eur(-left) : eur(left)}</b></div>
+        <div class="bar" style="margin:8px 0 6px"><i style="width:${pct}%;background:var(--green)"></i>${lp > 0 ? `<i class="pd" style="width:${lp}%;background:var(--amber)"></i>` : ''}</div>
+        <div class="gs-bl" style="font-size:12.5px"><span class="m ell">Questa lista ${eur(all.tot)}${all.noP ? ` · ${all.noP} senza prezzo` : ''}</span><span class="num ${after < 0 ? 'r' : 'g'}" style="white-space:nowrap">dopo ${after < 0 ? '−' + eur(-after) : eur(after)}</span></div></div>` : ''}
+      <div class="card tight gs-list">
+        <div class="h-label gs-h">Da prendere${need.length ? ` · ${need.length}` : ''}</div>${need.map(row).join('') || '<div class="gs-empty">Niente da prendere qui</div>'}
+        ${cart.length ? `<div class="h-label gs-h" style="margin-top:6px">Nel carrello · ${cart.length}</div>${cart.map(row).join('')}` : ''}
+        <div class="gs-add"><input id="gs-q" placeholder="Aggiungi prodotto" autocomplete="off" enterkeyhint="done" value="${esc(st.q)}"><button class="btn sm primary" data-act="gs-add">＋</button></div>
+        <div class="gs-sugg" id="gs-sugg"></div>
+      </div>
+      <div class="gs-tot"><span class="ell">Totale lista${inC.n ? ` <small class="m">· nel carrello ${eur(inC.tot)}</small>` : ''}</span><b class="num">${eur(all.tot)}</b></div>
+      ${cart.length ? `<button class="btn primary" data-act="gs-finish" data-id="${esc(s.id)}">✅ Ho finito la spesa</button>` : ''}
+      ${others.length ? `<p class="ss" style="margin:10px 4px 0">Anche in lista: ${others.map(x => `<span class="lnk" data-act="gs-store" data-id="${esc(x.id)}">${esc(x.n)}</span>`).join(', ')}</p>` : ''}
+    </div><div class="gs-side2">
+      ${trips.length ? `<div class="h-label" style="margin:12px 4px 6px">Ultime spese da ${esc(s.n)}</div><div class="card tight">${trips.map(t => `<div class="gs-trip"><span class="ell">${dm(t.d)}${t.est ? ` · stima ${eur(t.est)}` : ''}</span><b class="num">${t.paid ? eur(t.paid) : '—'}</b></div>`).join('')}</div>` : ''}
+      <button class="btn ghost" data-act="gs-store-edit" data-id="${esc(s.id)}">✏️ Modifica ${esc(s.n)}</button>
+    </div></div>`;
+  gsSugg(w);
+  if (focused) { const q = $('#gs-q', w); if (q) { q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) {} } }
+}
+function gsSugg(w) {
+  const box = $('#gs-sugg', w); if (!box) return;
+  const q = norm(w._gs.q).trim(), L = gsItems(w._gs.s).filter(i => i.st === 0 && (!q || norm(i.n).includes(q))).sort((a, b) => (b.lb || '').localeCompare(a.lb || '') || a.n.localeCompare(b.n)).slice(0, q ? 8 : 10);
+  box.innerHTML = L.length ? `<div class="m" style="font-size:12px;margin:2px 2px 6px">${q ? 'Già conosciuti' : 'Compri di solito'}</div><div class="gs-chips">${L.map(i => `<button class="chipbtn" data-act="gs-re" data-id="${esc(i.id)}">＋ ${esc(i.n)}${i.p != null ? ' · ' + eur(i.p) : ''}</button>`).join('')}</div>` : '';
+}
+async function gsAddTyped(w) {
+  const inp = $('#gs-q', w), n = (inp ? inp.value : '').trim(); if (!n) { toast('Scrivi il nome del prodotto'); if (inp) inp.focus(); return; }
+  const s = gsStore(w._gs.s); if (!s) return;
+  const ex = gsItems(s.id).find(i => norm(i.n).trim() === norm(n));
+  if (ex) { if (ex.st === 0) await gsPut(ex.id, Object.assign({}, ex, {st: 1, q: 1})); else toast(`${ex.n} è già in lista`); }
+  else await gsPut('i_' + newId(), {t: 'i', s: s.id, n: n.slice(0, 60), q: 1, u: 'pz', p: null, st: 1});
+  w._gs.q = ''; if (inp) { inp.value = ''; inp.focus(); } gsDraw(w, true);
+}
+
+/* ---- prodotto ---- */
+function openGsItem(id, readPrice) {
+  const i = gsAll().find(x => x.id === id); if (!i) return;
+  const hist = i.ph.slice().reverse();
+  const w = openSheet(`<h3 class="sh-title">${esc(i.n)}</h3><p class="sh-sub">${esc((gsStore(i.s) || {}).n || '')}${i.pd ? ` · prezzo del ${dateShort(i.pd)}` : ''}</p>
+    <label class="fld"><span>Nome</span><input id="gi-n" value="${esc(i.n)}" autocomplete="off"></label>
+    <div class="row2"><label class="fld"><span>Quantità</span><input id="gi-q" inputmode="decimal" value="${String(i.q).replace('.', ',')}"></label>
+    <label class="fld"><span>Unità</span><select id="gi-u">${GS_UNITS.map(([k, l]) => `<option value="${k}" ${k === i.u ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <label class="fld"><span id="gi-pl">${i.u === 'pz' ? 'Prezzo a pezzo' : 'Prezzo al ' + i.u}</span><div class="amtin sm"><input id="gi-p" inputmode="decimal" placeholder="0,00" value="${i.p == null ? '' : String(i.p).replace('.', ',')}"><b>€</b></div></label>
+    <button class="btn" data-act="gs-ocr">📷 Leggi il prezzo dal cartellino</button>
+    <p class="ss" id="gi-ocr" style="margin:8px 4px 0">Fotografa il cartellino sullo scaffale: leggo il prezzo sul telefono, senza servizi esterni.</p>
+    <label class="fld" style="margin-top:12px"><span>Negozio</span><select id="gi-s">${gsStores().map(x => `<option value="${esc(x.id)}" ${x.id === i.s ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select></label>
+    ${hist.length ? `<div class="h-label" style="margin:4px 4px 6px">Prezzi di prima</div><div class="card tight">${hist.map(h => `<div class="gs-trip"><span>${h.d ? dateShort(h.d) : '—'}</span><b class="num">${eur(h.p)}</b></div>`).join('')}</div>` : ''}
+    <div id="gi-tot" class="gs-tot" style="margin-top:6px"></div>
+    <button class="btn primary" data-act="gs-item-save" data-id="${esc(i.id)}">Salva</button>
+    <div class="row2"><button class="btn" data-act="gs-item-off" data-id="${esc(i.id)}">${i.st > 0 ? 'Togli dalla lista' : 'Rimetti in lista'}</button><button class="btn danger" data-act="gs-item-del" data-id="${esc(i.id)}">Elimina</button></div>`);
+  w._gi = id;
+  const upd = () => { const q = parseAmt($('#gi-q', w).value), p = parseAmt($('#gi-p', w).value), u = $('#gi-u', w).value; $('#gi-pl', w).textContent = u === 'pz' ? 'Prezzo a pezzo' : 'Prezzo al ' + u; $('#gi-tot', w).innerHTML = q > 0 && p >= 0 && !isNaN(p) ? `<span>Totale riga</span><b class="num">${eur(r2(q * p))}</b>` : ''; };
+  w.addEventListener('input', upd); w.addEventListener('change', upd); upd();
+  if (readPrice) setTimeout(() => gsOcr(w), 450);
+  return w;
+}
+async function gsItemSave(w, id) {
+  const i = gsAll().find(x => x.id === id); if (!i) return;
+  const n = $('#gi-n', w).value.trim(), q = parseAmt($('#gi-q', w).value), pv = $('#gi-p', w).value.trim(), p = pv ? parseAmt(pv) : null;
+  if (!n) { toast('Scrivi il nome'); return; }
+  if (!(q > 0)) { toast('Scrivi la quantità'); return; }
+  if (pv && (isNaN(p) || p < 0)) { toast('Prezzo non valido'); return; }
+  const d = Object.assign({}, i, {n: n.slice(0, 60), q, u: $('#gi-u', w).value, s: $('#gi-s', w).value || i.s});
+  if (p !== i.p) { if (i.p != null && p != null) d.ph = i.ph.concat({p: i.p, d: i.pd}).slice(-8); d.p = p; d.pd = p == null ? '' : today(); }
+  if (await gsPut(id, d) === false) return; closeSheet(w); toast('Salvato');
+}
+
+/* ---- leggere il prezzo dal cartellino: più metodi in fila, tutti sul telefono ---- */
+function gsPickFile(cap) {
+  return new Promise(res => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; if (cap) inp.setAttribute('capture', 'environment'); inp.onchange = () => res((inp.files || [])[0] || null); inp.click(); });
+}
+function gsImg(file) { return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { res(im); setTimeout(() => URL.revokeObjectURL(u), 4000); }; im.onerror = () => rej(new Error('img')); im.src = u; }); }
+function gsCanvas(im, max, rot, mode) {
+  const sc = Math.min(1, max / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height)), w0 = Math.round((im.naturalWidth || im.width) * sc), h0 = Math.round((im.naturalHeight || im.height) * sc);
+  const cv = document.createElement('canvas'), r = rot === 90 || rot === 270; cv.width = r ? h0 : w0; cv.height = r ? w0 : h0;
+  const x = cv.getContext('2d', {willReadFrequently: true}); x.translate(cv.width / 2, cv.height / 2); x.rotate(rot * Math.PI / 180); x.drawImage(im, -w0 / 2, -h0 / 2, w0, h0); x.setTransform(1, 0, 0, 1, 0, 0);
+  if (mode === 'bw') { const d = x.getImageData(0, 0, cv.width, cv.height), a = d.data; let sum = 0; for (let k = 0; k < a.length; k += 4) { const g = a[k] * .299 + a[k + 1] * .587 + a[k + 2] * .114; a[k] = g; sum += g; } const avg = sum / (a.length / 4); for (let k = 0; k < a.length; k += 4) { const v = a[k] > avg * 0.9 ? 255 : 0; a[k] = a[k + 1] = a[k + 2] = v; } x.putImageData(d, 0, 0); }
+  return cv;
+}
+// tra i numeri letti sceglie il prezzo scritto più grande (sul cartellino il prezzo è la scritta più grande; €/kg è piccolo)
+function gsPriceFrom(data) {
+  const W = (data && data.words) || [], C = [];
+  for (let k = 0; k < W.length; k++) {
+    const t = String(W[k].text || '').replace(/[Oo]/g, '0'), m = t.match(/(\d{1,3})[.,](\d{2})(?!\d)/);
+    const h = W[k].bbox ? W[k].bbox.y1 - W[k].bbox.y0 : 0, ctx = ((W[k - 1] || {}).text || '') + ' ' + t + ' ' + ((W[k + 1] || {}).text || '');
+    const unit = /\/\s*(kg|lt?|l|pz|100)|al\s*(kg|lt?)/i.test(ctx);
+    if (m) C.push({p: +(m[1] + '.' + m[2]), h, unit});
+    else if (/^\d{3,4}$/.test(t) && W[k + 1] && /€|eur/i.test(W[k + 1].text || '')) C.push({p: +t / 100, h, unit});
+  }
+  const ok = C.filter(c => c.p > 0 && c.p < 1000 && !c.unit), pool = ok.length ? ok : C.filter(c => c.p > 0 && c.p < 1000);
+  if (!pool.length) { const m = String((data && data.text) || '').match(/(\d{1,3})[.,](\d{2})(?!\d)/); return m ? +(m[1] + '.' + m[2]) : 0; }
+  pool.sort((a, b) => b.h - a.h); return r2(pool[0].p);
+}
+async function gsOcr(w) {
+  const f = await gsPickFile(true); if (!f) return;
+  const info = $('#gi-ocr', w), say = t => { if (info) info.innerHTML = t; };
+  say('Leggo il cartellino… la prima volta scarica il lettore, qualche secondo');
+  try {
+    const T = await loadTess(), im = await gsImg(f); let p = 0, step = 0;
+    for (const [max, mode] of [[1600, ''], [1600, 'bw'], [2400, 'bw']]) {
+      step++; say(`Leggo il cartellino… tentativo ${step} di 3`);
+      const r = await T.recognize(gsCanvas(im, max, 0, mode), 'ita+eng'); p = gsPriceFrom(r && r.data); if (p > 0) break;
+    }
+    if (p > 0) { const i = $('#gi-p', w); i.value = String(p).replace('.', ','); i.dispatchEvent(new Event('input', {bubbles: true})); say(`Letto <b>${eur(p)}</b>: controlla e premi Salva.`); buzz(15); }
+    else say('Non riesco a leggere il prezzo da questa foto. Scrivilo tu, oppure riprova più vicino e dritto. Su iPhone puoi anche tenere premuto il campo del prezzo e scegliere «Scansiona testo».');
+  } catch (e) { say('Lettore non disponibile senza rete: scrivi il prezzo a mano. Su iPhone puoi tenere premuto il campo e scegliere «Scansiona testo».'); }
+}
+
+/* ---- leggere codici a barre e QR da una foto: lettore del telefono → ZXing → jsQR → a mano ---- */
+function gsLoadScript(src, glob) {
+  if (window[glob]) return Promise.resolve(window[glob]);
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => (window[glob] ? res(window[glob]) : rej(new Error('lib'))); s.onerror = () => rej(new Error('rete')); document.head.appendChild(s); });
+}
+const GS_LIB = {zx: 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js', jsqr: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js',
+  bar: 'https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js', qr: 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'};
+const gsFmt = f => { f = String(f || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return f === 'QRCODE' || f === 'QR' ? 'QR' : f === 'EAN13' ? 'EAN13' : f === 'EAN8' ? 'EAN8' : f === 'UPCA' ? 'UPC' : f === 'CODE39' ? 'CODE39' : f ? 'CODE128' : ''; };
+async function gsReadCodes(file, want) {
+  const im = await gsImg(file), found = [];
+  if ('BarcodeDetector' in window) {
+    try { const det = new window.BarcodeDetector(); for (const rot of [0, 90]) { const r = await det.detect(gsCanvas(im, 1600, rot)); for (const x of r || []) found.push({text: x.rawValue, fmt: gsFmt(x.format)}); if (found.length) return found; } } catch (e) {}
+  }
+  try {
+    const Z = await gsLoadScript(GS_LIB.zx, 'ZXing'), hints = new Map();
+    hints.set(Z.DecodeHintType.TRY_HARDER, true);
+    for (const max of [1600, 1000, 2400]) for (const rot of [0, 90]) {
+      for (const mode of ['', 'bw']) {
+        try {
+          const cv = gsCanvas(im, max, rot, mode), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, lum = new Uint8ClampedArray(cv.width * cv.height);
+          for (let k = 0, j = 0; k < d.length; k += 4, j++) lum[j] = (d[k] * 299 + d[k + 1] * 587 + d[k + 2] * 114) / 1000;
+          const bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum, cv.width, cv.height))), r = new Z.MultiFormatReader().decode(bmp, hints);
+          if (r && r.getText()) return [{text: r.getText(), fmt: gsFmt(Z.BarcodeFormat[r.getBarcodeFormat()])}];
+        } catch (e) {}
+      }
+    }
+  } catch (e) {}
+  if (want !== 'bar') {
+    try { const Q = await gsLoadScript(GS_LIB.jsqr, 'jsQR'); for (const max of [1200, 2000]) { const cv = gsCanvas(im, max, 0), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), r = Q(d.data, cv.width, cv.height); if (r && r.data) return [{text: r.data, fmt: 'QR'}]; } } catch (e) {}
+  }
+  return found;
+}
+
+/* ---- scontrino con il QR: si salva il link e si collega alla spesa ---- */
+async function gsQr(sid) {
+  const s = gsStore(sid); if (!s) return;
+  const f = await gsPickFile(true); if (!f) return;
+  toast('Leggo il QR dello scontrino…');
+  let codes = []; try { codes = await gsReadCodes(f, 'qr'); } catch (e) {}
+  const u = (codes.find(c => /^https?:\/\//i.test(c.text)) || {}).text;
+  if (!u) { toast('Non trovo un QR con un link: riprova con la foto più vicina al QR'); return; }
+  await gsPut(s.id, Object.assign({}, s, {qr: {u, d: today()}}));
+  const w = openSheet(`<h3 class="sh-title">🧾 Scontrino collegato</h3><p class="sh-sub">Il link dello scontrino di ${esc(s.n)} è salvato con la spesa di oggi. Puoi aprirlo quando vuoi per controllare voci e prezzi.</p>
+    <div class="vrule ell" style="font-size:12.5px">${esc(u)}</div>
+    <p class="ss" style="margin:10px 4px 0">La lettura automatica dei prezzi dallo scontrino si attiva negozio per negozio: per ora il link resta collegato alla spesa.</p>
+    <button class="btn primary" data-act="gs-qr-open" data-id="${esc(s.id)}">Apri lo scontrino</button><button class="btn ghost" data-act="close-sheet">Chiudi</button>`);
+  return w;
+}
+
+/* ---- Ho finito la spesa: quanto hai pagato davvero contro la stima del carrello ---- */
+function gsCands(s, opened) {
+  const used = new Set(gsTrips().flatMap(t => t.tx)), from = isoDate(new Date(Date.now() - 2 * 864e5)), words = norm(s.n).split(/[^a-z0-9]+/).filter(x => x.length >= 3), k = gsCat(s);
+  return TX().filter(t => t.kind === 'out' && !t.plan && t.d >= from && !used.has(t.id) && (t.cat === k || words.some(x => norm(t.note).includes(x)) || (+t.ts || 0) >= opened))
+    .sort((a, b) => b.d.localeCompare(a.d) || b.ts - a.ts).slice(0, 12);
+}
+function openGsFinish(sid) {
+  const s = gsStore(sid); if (!s) return;
+  const w = openSheet('<div id="gf-body"></div>');
+  w._gf = {s: sid, opened: Date.now(), sel: null, pr: {}}; w._gfSig = '';
+  const words = norm(s.n).split(/[^a-z0-9]+/).filter(x => x.length >= 3);
+  w._gf.sel = new Set(gsCands(s, w._gf.opened).filter(t => t.d === today() && words.some(x => norm(t.note).includes(x))).map(t => t.id));
+  w._gsDraw = () => gfDraw(w);
+  w.addEventListener('change', e => { const c = e.target.closest('[data-gft]'); if (c) { if (c.checked) w._gf.sel.add(c.dataset.gft); else w._gf.sel.delete(c.dataset.gft); gfDraw(w, true); } });
+  w.addEventListener('input', e => { const p = e.target.closest('[data-gfp]'); if (p) { w._gf.pr[p.dataset.gfp] = p.value; gfSum(w); } });
+  gfDraw(w, true);
+}
+function gfCalc(w) {
+  const g = w._gf, s = gsStore(g.s), cart = gsItems(g.s).filter(i => i.st === 2);
+  let est = 0, noP = 0; for (const i of cart) { const v = g.pr[i.id] !== undefined && g.pr[i.id] !== '' ? parseAmt(g.pr[i.id]) : i.p; if (v != null && !isNaN(v)) est += v * i.q; else noP++; }
+  const cands = s ? gsCands(s, g.opened) : [], picked = cands.filter(t => g.sel.has(t.id)), paid = r2(picked.reduce((a, t) => a + t.a, 0));
+  return {s, cart, est: r2(est), noP, cands, picked, paid, diff: r2(paid - est)};
+}
+function gfSum(w) {
+  const c = gfCalc(w), box = $('#gf-sum', w); if (!box) return;
+  const d = c.diff, why = !c.picked.length ? 'Collega i pagamenti qui sopra: la voce del budget scende di quanto hai pagato davvero, mai della stima.'
+    : Math.abs(d) < 0.01 ? 'Pagato esattamente come la stima del carrello.'
+    : d > 0 ? `Hai pagato ${eur(d)} più della stima${c.noP ? `: ${c.noP} ${c.noP === 1 ? 'prodotto è' : 'prodotti sono'} senza prezzo` : ''}. Il resto viene da prodotti presi fuori lista o da prezzi cambiati.${c.s.qr && c.s.qr.u ? ' Lo scontrino collegato mostra il dettaglio.' : ''}`
+    : `Hai pagato ${eur(-d)} meno della stima: sconti, offerte o prodotti spuntati ma non presi.`;
+  box.innerHTML = `<div class="ci-r"><span>Stima del carrello${c.noP ? ` <small class="a">· ${c.noP} senza prezzo</small>` : ''}</span><b class="num">${eur(c.est)}</b></div>
+    <div class="ci-r"><span>Pagato davvero</span><b class="num">${c.picked.length ? eur(c.paid) : '—'}</b></div>
+    ${c.picked.length ? `<div class="ci-r ci-tot"><span>Differenza</span><b class="num ${Math.abs(d) < 0.01 ? 'g' : d > 0 ? 'a' : 'g'}">${d > 0 ? '+' : d < 0 ? '−' : ''}${eur(Math.abs(d))}</b></div>` : ''}
+    <p class="ss" style="margin:8px 4px 0">${why}</p>`;
+}
+function gfSig(w) { const c = gfCalc(w); return JSON.stringify([c.cands.map(t => [t.id, t.a, t.note]), c.cart.map(i => [i.id, i.p, i.q])]); }
+function gfDraw(w, force) {
+  if (!w.isConnected) return;
+  const g = w._gf, s = gsStore(g.s); if (!s) { closeSheet(w); return; }
+  g.auto = g.auto || new Set(); for (const t of gsCands(s, g.opened)) if ((+t.ts || 0) >= g.opened && !g.auto.has(t.id)) { g.auto.add(t.id); g.sel.add(t.id); }
+  const sig = gfSig(w); if (!force && sig === w._gfSig) return; w._gfSig = sig;
+  const c = gfCalc(w), focus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.gfp;
+  $('#gf-body', w).innerHTML = `<h3 class="sh-title">✅ Ho finito la spesa</h3><p class="sh-sub">${esc(s.n)} · ${c.cart.length} ${c.cart.length === 1 ? 'prodotto' : 'prodotti'} nel carrello. Collega quello che hai pagato davvero (buoni pasto, carta, contanti): solo quello conta nel budget.</p>
+    <div class="h-label" style="margin:4px 4px 6px">Nel carrello</div><div class="card tight">${c.cart.map(i => `<div class="gs-trip"><span class="ell">${esc(i.n)} <small class="m">· ${gsQty(i)}</small></span>${i.p == null ? `<div class="amtin sm gf-p"><input data-gfp="${esc(i.id)}" inputmode="decimal" placeholder="prezzo" value="${esc(g.pr[i.id] || '')}"><b>€</b></div>` : `<b class="num">${eur(gsLine(i))}</b>`}</div>`).join('')}</div>
+    <div class="h-label" style="margin:12px 4px 6px">Cosa hai pagato</div><div class="card tight">${c.cands.length ? c.cands.map(t => `<label class="gf-tx"><input type="checkbox" data-gft="${esc(t.id)}" ${g.sel.has(t.id) ? 'checked' : ''}><span class="ell" style="flex:1;min-width:0">${esc(t.note || catName(t))} <small class="m">· ${dayLabel(t.d) === 'Oggi' || dayLabel(t.d) === 'Ieri' ? dayLabel(t.d) : dm(t.d)} · ${esc(t.acc)}</small></span><b class="num">${eur(t.a)}</b></label>`).join('') : '<div class="gs-empty">Nessun pagamento registrato di recente per questo negozio</div>'}
+      <button class="btn mt0" style="margin-top:8px" data-act="gs-pay" data-id="${esc(s.id)}">＋ Registra un pagamento</button></div>
+    <div class="card tight ci" id="gf-sum" style="margin-top:12px"></div>
+    <button class="btn primary" data-act="gs-finish-go">Chiudi la spesa</button><button class="btn ghost" data-act="close-sheet">Non ancora</button>`;
+  gfSum(w);
+  if (focus) { const i = $(`[data-gfp="${focus}"]`, w); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) {} } }
+}
+async function gfGo(w) {
+  const g = w._gf, c = gfCalc(w); if (!c.s) return;
+  if (!c.picked.length && !(await confirmSheet('Nessun pagamento collegato', 'La spesa si chiude lo stesso: i prodotti tornano tra quelli conosciuti con i loro prezzi, ma la voce del budget non cambia. Il pagamento puoi registrarlo dopo.', 'Chiudi lo stesso'))) return;
+  for (const i of c.cart) {
+    const d = Object.assign({}, i, {st: 0, lb: today()}), raw = g.pr[i.id];
+    if (raw !== undefined && raw !== '') { const p = parseAmt(raw); if (p >= 0 && !isNaN(p)) { d.p = p; d.pd = today(); } }
+    if (await gsPut(i.id, d) === false) return;
+  }
+  await gsPut('t_' + newId(), {t: 't', s: c.s.id, d: today(), est: c.est, paid: c.paid, tx: c.picked.map(t => t.id), noP: c.noP, qr: c.s.qr && c.s.qr.d === today() ? c.s.qr.u : '',
+    items: c.cart.map(i => ({n: i.n, q: i.q, u: i.u, p: g.pr[i.id] ? parseAmt(g.pr[i.id]) : i.p}))});
+  buzz([15, 30, 15]); closeSheet(w);
+  toast(c.picked.length ? `Spesa chiusa · pagato ${eur(c.paid)} · stima ${eur(c.est)}` : 'Spesa chiusa · ricordati di registrare il pagamento');
+}
+
+/* ---- negozi ---- */
+function openGsStore(id) {
+  const s = id ? gsStore(id) : null, cats = budgets().filter(b => !b.auto), k = s ? gsCat(s) : gsCat(null);
+  const w = openSheet(`<h3 class="sh-title">${s ? '✏️ ' + esc(s.n) : '🏪 Nuovo negozio'}</h3><p class="sh-sub">Ogni negozio ha la sua lista e, se vuoi, la sua carta fedeltà.</p>
+    <label class="fld"><span>Nome</span><input id="gs-new-n" value="${esc(s ? s.n : '')}" placeholder="Esselunga, Macelleria…" autocomplete="off"></label>
+    <div class="fld"><span>Colore</span><div class="gs-sw" data-group="gs-col">${GS_COLORS.map((c, i) => `<button class="gs-c ${(s ? s.c === c : !i) ? 'on' : ''}" data-act="pick" data-v="${c}" style="--c:${c}" aria-label="Colore"></button>`).join('')}</div></div>
+    <label class="fld"><span>Voce del budget</span><select id="gs-cat">${cats.map(b => `<option value="${esc(b.k)}" ${b.k === k ? 'selected' : ''}>${esc(b.e)} ${esc(b.n)}</option>`).join('')}</select></label>
+    <button class="btn primary" data-act="gs-store-save" data-id="${esc(id || '')}">Salva</button>${s ? `<button class="btn danger" data-act="gs-store-del" data-id="${esc(s.id)}">Elimina negozio</button>` : ''}`);
+  return w;
+}
+async function gsStoreSave(el) {
+  const w = el.closest('.wrap'), id = el.dataset.id, n = ($('#gs-new-n', w).value || '').trim(); if (!n) { toast('Scrivi il nome del negozio'); return; }
+  const on = $('[data-group="gs-col"] .on', w), c = on ? on.dataset.v : GS_COLORS[0], catEl = $('#gs-cat', w), s = id ? gsStore(id) : null;
+  if (!s && gsStores().some(x => norm(x.n) === norm(n))) { toast(`${n} c’è già`); return; }
+  const nid = s ? s.id : 's_' + newId();
+  if (await gsPut(nid, Object.assign({}, s || {t: 's', ord: gsStores().length}, {n: n.slice(0, 40), c, cat: catEl ? catEl.value : gsCat(null)})) === false) return;
+  const sh = $$('#sheets .wrap').find(x => x._gs);
+  if (sh && sh !== w) { sh._gs.s = nid; gsDraw(sh, true); closeSheet(w); } else if (sh === w) { w._gs.s = nid; gsDraw(w, true); } else closeSheet(w);
+  toast(s ? 'Negozio salvato' : `${n}: lista creata`);
+  return nid;
+}
+async function gsStoreDel(id) {
+  const s = gsStore(id); if (!s) return;
+  const n = gsItems(id).length;
+  if (!(await confirmSheet(`Eliminare ${esc(s.n)}?`, `Si eliminano la lista${n ? ` e i ${n} prodotti conosciuti` : ''}${s.card ? ' e la carta fedeltà' : ''}. Le spese già registrate nei movimenti restano.`, 'Elimina', true))) return;
+  for (const i of gsItems(id)) await del('shop', i.id);
+  await del('shop', id);
+  $$('#sheets .wrap').filter(x => x._gsStoreEdit === id || (x.querySelector && x.querySelector(`[data-act="gs-store-del"][data-id="${id}"]`))).forEach(x => closeSheet(x));
+  toast(`${s.n} eliminato`);
+}
+
+/* ---- carte fedeltà ---- */
+function gsCardTile(s, first) {
+  return `<button class="gs-card ${first ? 'first' : ''}" data-act="gs-card" data-id="${esc(s.id)}" style="--c:${esc(s.c)}">${s.card && s.card.ph ? `<img src="${s.card.ph}" alt="">` : `<span class="gs-cn ell">${esc(s.n)}</span>`}${(() => { const l = s.card && s.card.ph ? esc(s.n) + (first ? ' · questa lista' : '') : first ? 'Negozio di questa lista' : ''; return l ? `<span class="gs-cl ell">${l}</span>` : ''; })()}</button>`;
+}
+function openGsCards(sid) {
+  const L = gsStores().filter(s => s.card), cur = L.find(s => s.id === sid), rest = L.filter(s => s.id !== sid);
+  const w = openSheet(`<h3 class="sh-title">💳 Carte fedeltà</h3><p class="sh-sub">${L.length ? 'Tocca una carta per mostrarla alla cassa.' : 'Aggiungi le tue carte: le mostri alla cassa dal telefono, anche senza rete.'}</p>
+    ${L.length ? `<div class="gs-cards">${cur ? gsCardTile(cur, true) : ''}${rest.map(s => gsCardTile(s, false)).join('')}</div>` : ''}
+    <button class="btn primary" data-act="gs-card-edit" data-id="" data-s="${esc(cur ? '' : (sid || ''))}">＋ Aggiungi una carta</button>`);
+  w._gsCards = 1;
+  return w;
+}
+function ean13ok(c) { if (!/^\d{13}$/.test(c)) return false; let s = 0; for (let i = 0; i < 12; i++) s += +c[i] * (i % 2 ? 3 : 1); return (10 - s % 10) % 10 === +c[12]; }
+function ean8ok(c) { if (!/^\d{8}$/.test(c)) return false; let s = 0; for (let i = 0; i < 7; i++) s += +c[i] * (i % 2 ? 1 : 3); return (10 - s % 10) % 10 === +c[7]; }
+const gsAutoFmt = c => (ean13ok(c) ? 'EAN13' : ean8ok(c) ? 'EAN8' : 'CODE128');
+// EAN-13 disegnato qui, senza librerie: funziona anche offline alla cassa
+function ean13SVG(c) {
+  const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
+  const R = L.map(x => x.replace(/./g, b => (b === '0' ? '1' : '0'))), G = R.map(x => x.split('').reverse().join(''));
+  const P = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLG', 'LGLGLG', 'LGLGGL', 'LGGLGL'][+c[0]];
+  let bits = '101'; for (let i = 1; i <= 6; i++) bits += (P[i - 1] === 'L' ? L : G)[+c[i]]; bits += '01010'; for (let i = 7; i <= 12; i++) bits += R[+c[i]]; bits += '101';
+  const m = 3, q = 11, W = (bits.length + q * 2) * m, H = 150; let r = '';
+  for (let i = 0; i < bits.length; i++) if (bits[i] === '1') { const guard = i < 3 || (i >= 45 && i < 50) || i >= 92; r += `<rect x="${(q + i) * m}" y="8" width="${m}" height="${guard ? H - 18 : H - 34}"/>`; }
+  const txt = (x, s) => `<text x="${x}" y="${H - 4}" font-size="22" font-family="ui-monospace,Menlo,monospace" text-anchor="middle">${s}</text>`;
+  return `<svg class="gs-bc" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" fill="#fff"/><g fill="#000">${r}</g><g fill="#000">${txt(q * m / 2, c[0])}${txt((q + 3 + 21) * m, c.slice(1, 7))}${txt((q + 50 + 21) * m, c.slice(7))}</g></svg>`;
+}
+function gsCode(s) {
+  const c = s.card || {}, code = c.code || '', fmt = c.fmt || gsAutoFmt(code);
+  if (!code) return '';
+  if (fmt === 'EAN13' && ean13ok(code)) return ean13SVG(code);
+  return `<div class="gs-bcw" data-code="${esc(code)}" data-fmt="${esc(fmt)}"><div class="gs-bcnum">${esc(code)}</div></div>`;
+}
+async function gsDrawCodes(w) {
+  for (const el of $$('.gs-bcw[data-code]', w)) {
+    const code = el.dataset.code, fmt = el.dataset.fmt;
+    try {
+      if (fmt === 'QR') { const q = await gsLoadScript(GS_LIB.qr, 'qrcode'), o = q(0, 'M'); o.addData(code); o.make(); el.innerHTML = o.createSvgTag({cellSize: 6, margin: 3, scalable: true}) + `<div class="gs-bcnum">${esc(code)}</div>`; }
+      else { const JB = await gsLoadScript(GS_LIB.bar, 'JsBarcode'), sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); JB(sv, code, {format: fmt === 'UPC' ? 'UPC' : fmt, width: 3, height: 120, displayValue: true, fontSize: 22, margin: 12, background: '#ffffff', lineColor: '#000000'}); sv.setAttribute('class', 'gs-bc'); el.innerHTML = ''; el.appendChild(sv); }
+    } catch (e) { el.classList.add('nolib'); }
+  }
+}
+function openGsCard(id) {
+  const s = gsStore(id); if (!s || !s.card) return;
+  const w = openSheet(`<h3 class="sh-title">💳 ${esc(s.n)}</h3>
+    <div class="gs-show">${gsCode(s) || '<div class="gs-bcnum" style="color:#555">Nessun codice salvato: mostra la foto</div>'}</div>
+    ${s.card.ph ? `<img class="gs-ph" src="${s.card.ph}" alt="Foto della carta ${esc(s.n)}">` : ''}
+    <p class="ss" style="margin:10px 4px 0">Alza la luminosità del telefono se la cassa non legge il codice.${s.card.ph ? ' Se la foto è del retro, la cassa può leggere anche quella.' : ''}</p>
+    <button class="btn" data-act="gs-card-edit" data-id="${esc(s.id)}">✏️ Modifica la carta</button>`);
+  gsDrawCodes(w);
+  return w;
+}
+function openGsCardEdit(id, sid) {
+  const s = id ? gsStore(id) : (sid ? gsStore(sid) : null), c = (id && s && s.card) || {};
+  const opts = gsStores().filter(x => !x.card || x.id === id);
+  const w = openSheet(`<h3 class="sh-title">${id ? '✏️ Carta ' + esc(s.n) : '💳 Nuova carta'}</h3><p class="sh-sub">Scansiona il codice a barre della tessera o scrivi il numero. Con una foto la riconosci al volo.</p>
+    ${id ? `<input type="hidden" id="gc-s" value="${esc(id)}">` : `<label class="fld"><span>Negozio</span><select id="gc-s">${opts.map(x => `<option value="${esc(x.id)}" ${s && x.id === s.id ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}<option value="" ${!s ? 'selected' : ''}>＋ Un altro negozio…</option></select></label>
+    <label class="fld" id="gc-nw" style="${s ? 'display:none' : ''}"><span>Nome del negozio</span><input id="gc-n" placeholder="Carrefour, Lidl…" autocomplete="off"></label>`}
+    <label class="fld"><span>Numero della carta</span><input id="gc-code" inputmode="text" autocomplete="off" value="${esc(c.code || '')}" placeholder="Il numero sotto il codice a barre"></label>
+    <button class="btn" data-act="gs-card-scan">📷 Scansiona il codice a barre</button><p class="ss" id="gc-info" style="margin:8px 4px 0"></p>
+    <label class="fld" style="margin-top:12px"><span>Tipo di codice</span><select id="gc-fmt"><option value="">Automatico</option>${[['EAN13', 'EAN-13 (13 cifre)'], ['EAN8', 'EAN-8'], ['CODE128', 'Code 128'], ['CODE39', 'Code 39'], ['QR', 'QR']].map(([k, l]) => `<option value="${k}" ${c.fmt === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div class="fld"><span>Foto della tessera (facoltativa)</span><div id="gc-phw">${c.ph ? `<img class="gs-ph" src="${c.ph}" alt="">` : ''}</div><div class="row2"><button class="btn mt0" data-act="gs-card-photo">📷 ${c.ph ? 'Cambia foto' : 'Aggiungi foto'}</button>${c.ph ? '<button class="btn mt0" data-act="gs-card-photo-del">Togli foto</button>' : ''}</div></div>
+    <button class="btn primary" data-act="gs-card-save" data-id="${esc(id || '')}">Salva la carta</button>${id ? `<button class="btn danger" data-act="gs-card-del" data-id="${esc(id)}">Elimina la carta</button>` : ''}`);
+  w._gc = {ph: c.ph || ''};
+  w.addEventListener('change', e => { if (e.target.id === 'gc-s') { const nw = $('#gc-nw', w); if (nw) nw.style.display = e.target.value ? 'none' : ''; } });
+  return w;
+}
+function gsShrink(file, max, q) {
+  return gsImg(file).then(im => { const cv = gsCanvas(im, max, 0); return cv.toDataURL('image/jpeg', q); });
+}
+async function gsCardScan(w) {
+  const f = await gsPickFile(false); if (!f) return;
+  const info = $('#gc-info', w); info.textContent = 'Cerco il codice nella foto…';
+  let codes = []; try { codes = await gsReadCodes(f, 'bar'); } catch (e) {}
+  if (!codes.length) { info.textContent = 'Non trovo il codice in questa foto: avvicinati, tieni la carta dritta e con buona luce, oppure scrivi il numero.'; return; }
+  const x = codes[0]; $('#gc-code', w).value = x.text; if (x.fmt) $('#gc-fmt', w).value = x.fmt;
+  info.innerHTML = `Letto <b>${esc(x.text)}</b>${x.fmt ? ' · ' + esc(x.fmt) : ''}: controlla che sia il numero della carta.`; buzz(15);
+  if (!w._gc.ph) { try { w._gc.ph = await gsShrink(f, 720, 0.62); $('#gc-phw', w).innerHTML = `<img class="gs-ph" src="${w._gc.ph}" alt="">`; } catch (e) {} }
+}
+async function gsCardPhoto(w) {
+  const f = await gsPickFile(false); if (!f) return;
+  try { w._gc.ph = await gsShrink(f, 720, 0.62); $('#gc-phw', w).innerHTML = `<img class="gs-ph" src="${w._gc.ph}" alt="">`; } catch (e) { toast('Foto non leggibile'); }
+}
+async function gsCardSave(w, id) {
+  let sid = $('#gc-s', w).value; const code = ($('#gc-code', w).value || '').replace(/\s+/g, ''), fmtSel = $('#gc-fmt', w).value;
+  if (!code && !w._gc.ph) { toast('Scrivi il numero o aggiungi una foto'); return; }
+  if (!sid) {
+    const n = (($('#gc-n', w) || {}).value || '').trim(); if (!n) { toast('Scrivi il nome del negozio'); return; }
+    const ex = gsStores().find(x => norm(x.n) === norm(n));
+    if (ex) sid = ex.id; else { sid = 's_' + newId(); if (await gsPut(sid, {t: 's', n: n.slice(0, 40), c: GS_COLORS[gsStores().length % GS_COLORS.length], cat: gsCat(null), ord: gsStores().length}) === false) return; }
+  }
+  const s = gsStore(sid) || {t: 's', n: 'Negozio'}, fmt = fmtSel || (code ? gsAutoFmt(code) : '');
+  if (fmt === 'EAN13' && code && !ean13ok(code) && !(await confirmSheet('Il numero non torna', 'Per un codice EAN-13 l’ultima cifra di controllo non corrisponde: forse manca o è sbagliata una cifra. Salvo lo stesso?', 'Salva lo stesso'))) return;
+  if (await gsPut(sid, Object.assign({}, s, {card: {code, fmt: fmtSel || '', ph: w._gc.ph}})) === false) return;
+  closeSheet(w); $$('#sheets .wrap').filter(x => x._gsCards).forEach(x => closeSheet(x)); toast(`Carta ${s.n} salvata`);
+  const lst = $$('#sheets .wrap').find(x => x._gs); setTimeout(() => openGsCards(lst ? lst._gs.s : sid), 450);
+}
+async function gsCardDel(id) {
+  const s = gsStore(id); if (!s) return;
+  if (!(await confirmSheet(`Eliminare la carta ${esc(s.n)}?`, 'Spariscono numero e foto della carta. La lista del negozio resta.', 'Elimina', true))) return;
+  if (await gsPut(id, Object.assign({}, s, {card: null})) === false) return;
+  $$('#sheets .wrap').filter(x => !x._gs).forEach(x => closeSheet(x)); toast('Carta eliminata');
+}
+
+/* ---- esempio per l'anteprima ---- */
+function demoShop() {
+  const d0 = today(), d7 = isoDate(new Date(Date.now() - 7 * 864e5)), d30 = isoDate(new Date(Date.now() - 30 * 864e5));
+  const L = [
+    {id: 's_iper', t: 's', n: 'Iper', c: '#E8504F', cat: 'spesa', ord: 0, card: {code: '2900441733186', fmt: '', ph: ''}},
+    {id: 's_esse', t: 's', n: 'Esselunga', c: '#2EA3F2', cat: 'spesa', ord: 1, card: {code: '0412345678903', fmt: '', ph: ''}},
+    {id: 's_mac', t: 's', n: 'Macelleria', c: '#FF8A5B', cat: 'spesa', ord: 2},
+    {id: 'i_d1', t: 'i', s: 's_iper', n: 'Zucchero 1 kg', q: 2, u: 'pz', p: 0.99, pd: d7, st: 1},
+    {id: 'i_d2', t: 'i', s: 's_iper', n: 'Latte intero 1 L', q: 4, u: 'pz', p: 1.25, pd: d0, ph: [{p: 1.15, d: d30}], st: 1},
+    {id: 'i_d3', t: 'i', s: 's_iper', n: 'Pane', q: 1, u: 'pz', p: null, st: 1},
+    {id: 'i_d4', t: 'i', s: 's_iper', n: 'Uova ×6', q: 1, u: 'pz', p: 2.39, pd: d30, st: 2},
+    {id: 'i_d5', t: 'i', s: 's_iper', n: 'Pasta 500 g', q: 3, u: 'pz', p: 0.89, pd: d7, st: 2},
+    {id: 'i_d6', t: 'i', s: 's_iper', n: 'Detersivo piatti', q: 1, u: 'pz', p: 1.79, pd: d30, st: 0, lb: d30},
+    {id: 'i_d7', t: 'i', s: 's_iper', n: 'Caffè 250 g', q: 1, u: 'pz', p: 3.49, pd: d30, st: 0, lb: d7},
+    {id: 'i_d8', t: 'i', s: 's_mac', n: 'Macinato', q: 0.8, u: 'kg', p: 11.9, pd: d7, st: 1},
+    {id: 't_d1', t: 't', s: 's_iper', d: d7, est: 41.2, paid: 46.75, items: []}
+  ];
+  return L.map(x => normShop(x.id, x));
+}
+
+Object.assign(ACT, {
+  'gs-open': () => openShop(),
+  'gs-store': el => { const w = el.closest('.wrap'); if (!w || !w._gs) return; w._gs.s = el.dataset.id; w._gs.q = ''; gsDraw(w, true); },
+  'gs-store-edit': el => { const w = openGsStore(el.dataset.id); if (w && el.dataset.id) w._gsStoreEdit = el.dataset.id; },
+  'gs-store-save': el => gsStoreSave(el),
+  'gs-store-del': el => gsStoreDel(el.dataset.id),
+  'gs-add': el => gsAddTyped(el.closest('.wrap')),
+  'gs-re': async el => { const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; await gsPut(i.id, Object.assign({}, i, {st: 1, q: i.q || 1})); const w = el.closest('.wrap'); if (w && w._gs) { w._gs.q = ''; const q = $('#gs-q', w); if (q) q.value = ''; gsDraw(w, true); } },
+  'gs-tog': async el => { const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; buzz(8); await gsPut(i.id, Object.assign({}, i, {st: i.st === 2 ? 1 : 2})); },
+  'gs-item': el => openGsItem(el.dataset.id),
+  'gs-price': el => openGsItem(el.dataset.id, true),
+  'gs-ocr': el => gsOcr(el.closest('.wrap')),
+  'gs-item-save': el => gsItemSave(el.closest('.wrap'), el.dataset.id),
+  'gs-item-off': async el => { const w = el.closest('.wrap'), i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; if (i.st > 0 && !(await confirmSheet(`Togliere ${esc(i.n)} dalla lista?`, 'Resta tra i prodotti conosciuti con il suo prezzo: lo rimetti in lista con un tocco.', 'Togli'))) return; await gsPut(i.id, Object.assign({}, i, {st: i.st > 0 ? 0 : 1})); closeSheet(w); },
+  'gs-item-del': async el => { const w = el.closest('.wrap'), i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; if (!(await confirmSheet(`Eliminare ${esc(i.n)}?`, 'Sparisce dalla lista e dai prodotti conosciuti, con i suoi prezzi.', 'Elimina', true))) return; await del('shop', i.id); closeSheet(w); toast('Eliminato'); },
+  'gs-cards': el => openGsCards(el.dataset.id),
+  'gs-card': el => openGsCard(el.dataset.id),
+  'gs-card-edit': el => openGsCardEdit(el.dataset.id, el.dataset.s),
+  'gs-card-scan': el => gsCardScan(el.closest('.wrap')),
+  'gs-card-photo': el => gsCardPhoto(el.closest('.wrap')),
+  'gs-card-photo-del': async el => { const w = el.closest('.wrap'); if (!(await confirmSheet('Togliere la foto?', 'La carta resta con il suo numero.', 'Togli'))) return; w._gc.ph = ''; $('#gc-phw', w).innerHTML = ''; el.remove(); },
+  'gs-card-save': el => gsCardSave(el.closest('.wrap'), el.dataset.id),
+  'gs-card-del': el => gsCardDel(el.dataset.id),
+  'gs-qr': el => gsQr(el.dataset.id),
+  'gs-qr-open': el => { const s = gsStore(el.dataset.id); if (s && s.qr && /^https?:\/\//i.test(s.qr.u)) window.open(s.qr.u, '_blank', 'noopener'); },
+  'gs-finish': el => openGsFinish(el.dataset.id),
+  'gs-finish-go': el => gfGo(el.closest('.wrap')),
+  'gs-pay': el => { const s = gsStore(el.dataset.id); if (!s) return; openTx({_new: true, kind: 'out', a: '', cat: gsCat(s), note: s.n, d: today(), acc: mainAcc(), to: 'Fondo casa', xb: false, src: ''}); }
+});
+
 /* ---------------- boot ---------------- */
 function decidePreview() {
   if (S.decided) return; S.decided = true;
@@ -5873,6 +6406,7 @@ function subscribe() {
   setTimeout(() => { if (!S.stateLoaded) { S.stateLoaded = true; render(); } }, 4000);
   db.collection('shifts').onSnapshot(s => { S.real.shifts = s.docs.map(d => normShift(d.id, d.data())); render(); }, onErr);
   db.collection('waits').onSnapshot(s => { S.real.waits = s.docs.map(d => normWait(d.id, d.data())); render(); }, onErr);
+  db.collection('shop').onSnapshot(s => { S.real.shop = s.docs.map(d => normShop(d.id, d.data())); render(); }, () => {});
 }
 async function boot() {
   render();
