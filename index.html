@@ -913,12 +913,69 @@ const LTX = () => D().tx.filter(t => !t.skip && t.pid && !t.plan);
 const cfg = () => (D() && D().config) || DEFAULT_CONFIG;
 const B = {kind: 'none', db: null, user: null};
 
+/* ---------- sottovoci ---------- */
+const DEF_SUBS = {
+  auto: [['Benzina', 'benzin carburant pieno rifornim diesel gasolio eni q8 esso tamoil agip ip'], ['Lavaggio', 'lavagg autolavagg'], ['Manutenzione', 'meccanic officin gomm pneumat ricamb olio carrozz'], ['Tagliando', 'tagliand'], ['Revisione', 'revision'], ['Bollo', 'bollo'], ['Assicurazione', 'assicuraz rca polizza'], ['Parcheggi e pedaggi', 'parchegg pedagg autostrad telepass sosta easypark'], ['Multe', 'multa multe verbale']],
+  spesa: [['Supermercato', 'supermerc esselunga iper lidl eurospin carrefour conad coop penny aldi pam famila tigros'], ['Macelleria', 'macell carne'], ['Frutta e verdura', 'frutta verdur ortofrutt']],
+  salute: [['Farmacia', 'farmac parafarm'], ['Visite', 'visita ticket medic analisi'], ['Dentista', 'dentist odontoi']],
+  bimbo: [['Pannolini', 'pannolin pampers'], ['Latte e pappe', 'latte pappa omogeneiz biberon'], ['Vestiti', 'vestit body tutina'], ['Giochi', 'gioc giocatt']],
+  svago: [['Ristoranti e bar', 'pizzer ristor bar caff cinese sushi kebab mcdonald burger trattor osteria'], ['Uscite', 'cinema teatro museo bowling concerto']]
+};
+const subSlug = n => norm(n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || newId();
+function normSubs(b) {
+  const L = Array.isArray(b.subs) ? b.subs : (DEF_SUBS[b.k] || []).map(([n, kw]) => ({n, kw: kw.split(' ')}));
+  const seen = new Set();
+  return L.filter(x => x && String(x.n || '').trim()).map(x => ({id: String(x.id || subSlug(x.n)), n: String(x.n).trim(), kw: Array.isArray(x.kw) ? x.kw.map(String).filter(Boolean) : []})).filter(x => !seen.has(x.id) && seen.add(x.id));
+}
+// collega una spesa annuale scritta a mano alla sottovoce giusta (es. «Assicurazione auto» → Macchina · Assicurazione)
+function annLink(a, budgetsL) {
+  if (a.k && (budgetsL.find(b => b.k === a.k) || {subs: []}).subs.some(x => x.id === a.sv)) return a;
+  const nn = norm(a.n);
+  for (const b of budgetsL) for (const x of b.subs || []) if (nn.includes(norm(x.n)) || (x.kw || []).some(k => kwHit(nn, k))) return Object.assign(a, {k: b.k, sv: x.id});
+  return Object.assign(a, {k: '', sv: ''});
+}
+const kwHit = (nn, k) => { k = norm(k).trim(); return !!k && new RegExp('(^|[^a-z0-9])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (k.length <= 3 ? '($|[^a-z0-9])' : '')).test(nn); };
+const subsOf = k => ((budgets() || []).find(b => b.k === k) || {}).subs || [];
+const subOf = (k, id) => id ? subsOf(k).find(x => x.id === id) : null;
+const svCatGuess = note => { const nn = norm(note).trim(); if (nn.length < 3) return ''; const b = budgets().find(b => !b.auto && !b.bills && (b.subs || []).some(x => kwHit(nn, x.n) || x.kw.some(w => kwHit(nn, w)))); return b ? b.k : ''; };
+function guessSv(k, note) {
+  const L = subsOf(k); if (!L.length || !note) return '';
+  const nn = norm(note).trim();
+  const past = TX().filter(t => t.kind === 'out' && t.cat === k && t.sv && norm(t.note).trim() === nn && subOf(k, t.sv)).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+  if (past) return past.sv;
+  const hit = L.find(x => kwHit(nn, x.n) || x.kw.some(w => kwHit(nn, w)));
+  return hit ? hit.id : '';
+}
+/* spese annuali: ogni mese si mette da parte quanto serve per arrivare pronti alla scadenza */
+const annLinked = () => (cfg().annual || []).filter(a => a.k && subOf(a.k, a.sv));
+const annOf = (k, sv) => sv ? annLinked().find(a => a.k === k && a.sv === sv) : null;
+const isAnnTx = t => t.kind === 'out' && !t.xb && !t.plan && !t.skip && !!annOf(t.cat, t.sv) && t.d.slice(0, 7) >= (cfg().annStart || '9999');
+let annMemo = {seq: -1};
+function annUpTo(ym) {
+  if (annMemo.seq !== renderSeq || annMemo.cfg !== cfg()) annMemo = {seq: renderSeq, cfg: cfg(), last: '', q: {}, pot: {}, ex: {}, saved: {}, pays: null};
+  const M = annMemo, L = annLinked(), st = cfg().annStart; if (!st || !L.length || ym < st) return M;
+  let m = M.last ? addMonths(M.last, 1) : st;
+  if (!M.pays) { M.pays = {}; for (const t of TX()) if (isAnnTx(t)) (M.pays[t.d.slice(0, 7)] = M.pays[t.d.slice(0, 7)] || []).push(t); } const pays = M.pays;
+  for (; m <= ym; m = addMonths(m, 1)) {
+    let q = 0;
+    for (const a of L) { const sv = M.saved[a.id] || 0, rem = r2(a.a - sv); if (rem > 0.005) { const left = ((a.mm - +m.slice(5) + 12) % 12) + 1, x = r2(rem / left); q += x; M.saved[a.id] = r2(sv + x); } }
+    for (const t of (pays[m] || []).sort((x, y) => x.d < y.d ? -1 : 1)) { const a = annOf(t.cat, t.sv), sv = M.saved[a.id] || 0, cov = Math.min(t.a, sv); M.saved[a.id] = r2(sv - cov); M.ex[t.id] = r2(t.a - cov); }
+    M.q[m] = r2(q); M.pot[m] = r2(L.reduce((s, a) => s + (M.saved[a.id] || 0), 0)); M.last = m;
+  }
+  return M;
+}
+const annQ = ym => { ym = ym || curYM(); return annUpTo(ym).q[ym] || 0; };
+const annPot = ym => { ym = ym || curYM(); return annUpTo(ym).pot[ym] || 0; };
+const txBudA = t => isAnnTx(t) ? (annUpTo(t.d.slice(0, 7)).ex[t.id] ?? t.a) : t.a;
+const svLabel = t => { const x = t.kind === 'out' && subOf(t.cat, t.sv); return x ? (annOf(t.cat, t.sv) ? '📆 ' : '') + x.n : ''; };
 function normConfig(c) {
   if (!c || typeof c !== 'object') return null;
   const d = clone(DEFAULT_CONFIG);
   const out = Object.assign({}, d, c);
   for (const k of ['income', 'budgets', 'incomeCats', 'extraCats', 'accounts', 'rules', 'goals']) if (!Array.isArray(out[k])) out[k] = d[k];
-  out.budgets = out.budgets.filter(b => b && b.k).map(b => ({k: String(b.k), n: String(b.n || b.k), a: +b.a || 0, l: b.l ? 1 : 0, auto: b.auto ? 1 : 0, e: String(b.e || '•'), c: String(b.c || '#999'), pct: Math.max(0, +b.pct || 0), rec: b.rec ? 1 : 0, bills: b.bills ? 1 : 0, og: String(b.og || '')}));
+  out.budgets = out.budgets.filter(b => b && b.k).map(b => ({k: String(b.k), n: String(b.n || b.k), a: +b.a || 0, l: b.l ? 1 : 0, auto: b.auto ? 1 : 0, e: String(b.e || '•'), c: String(b.c || '#999'), pct: Math.max(0, +b.pct || 0), rec: b.rec ? 1 : 0, bills: b.bills ? 1 : 0, og: String(b.og || ''), subs: normSubs(b)}));
+  out.annual = Array.isArray(c.annual) ? c.annual.filter(a => a && a.n && +a.a > 0).map(a => annLink({id: String(a.id || newId()), n: String(a.n), a: r2(a.a), mm: Math.min(12, Math.max(1, +a.mm || 1)), k: String(a.k || ''), sv: String(a.sv || '')}, out.budgets)) : [];
+  out.annStart = /^\d{4}-\d{2}$/.test(c.annStart || '') ? c.annStart : (out.annual.some(a => a.k) ? curYM() : '');
   out.billEst = Math.max(0, +c.billEst || 105);
   out.hidden = Array.isArray(out.hidden) ? out.hidden.map(String) : [];
   out.cushion = {target: Math.max(0, (c.cushion && c.cushion.target != null) ? +c.cushion.target || 0 : 0), bal: Math.max(0, r2((c.cushion || {}).bal))};
@@ -936,7 +993,7 @@ function normTx(id, x) {
   x = x || {};
   return {id, kind: ['in', 'out', 'move', 'lend0'].includes(x.kind) ? x.kind : 'out', a: Math.abs(r2(x.a)), cat: String(x.cat || ''), note: String(x.note || ''),
     d: /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : today(), acc: String(x.acc || mainAcc()), to: String(x.to || ''),
-    xb: !!x.xb, src: String(x.src || ''), goal: String(x.goal || ''), over: !!x.over, rec: String(x.rec || ''), skip: !!x.skip, todo: x.todo ? 1 : 0, dest: String(x.dest || ''), grp: String(x.grp || ''), keepAmt: Math.abs(r2(x.keepAmt)), pid: String(x.pid || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due) ? x.due : '', who: String(x.who || ''), plan: x.plan ? 1 : 0, unpaid: x.unpaid ? 1 : 0, rev: x.rev ? 1 : 0, og: String(x.og || ''), lnk: String(x.lnk || ''), par: String(x.par || ''), fin: x.fin ? 1 : 0, ex: isCalc(x.ex) ? String(x.ex).slice(0, 160) : '', qd: /^\d{4}-\d{2}$/.test(x.qd || '') ? x.qd : '', shx: Math.abs(r2(x.shx)), by: String(x.by || ''), ts: +x.ts || 0};
+    xb: !!x.xb, src: String(x.src || ''), goal: String(x.goal || ''), over: !!x.over, rec: String(x.rec || ''), skip: !!x.skip, todo: x.todo ? 1 : 0, dest: String(x.dest || ''), grp: String(x.grp || ''), keepAmt: Math.abs(r2(x.keepAmt)), pid: String(x.pid || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due) ? x.due : '', who: String(x.who || ''), plan: x.plan ? 1 : 0, unpaid: x.unpaid ? 1 : 0, rev: x.rev ? 1 : 0, og: String(x.og || ''), lnk: String(x.lnk || ''), par: String(x.par || ''), fin: x.fin ? 1 : 0, ex: isCalc(x.ex) ? String(x.ex).slice(0, 160) : '', qd: /^\d{4}-\d{2}$/.test(x.qd || '') ? x.qd : '', shx: Math.abs(r2(x.shx)), sv: String(x.sv || ''), by: String(x.by || ''), ts: +x.ts || 0};
 }
 function normShift(id, x) { x = x || {}; return {id, m: String(x.m || ''), from: String(x.from || ''), to: String(x.to || ''), a: Math.abs(r2(x.a)), why: String(x.why || ''), tx: String(x.tx || ''), cv: x.cv ? 1 : 0, who: String(x.who || ''), by: String(x.by || ''), ts: +x.ts || 0}; }
 function normWait(id, x) { x = x || {}; return {id, type: ['next', 'loan', 'extra', 'over', 'goal'].includes(x.type) ? x.type : '48h', desc: String(x.desc || ''), a: Math.abs(r2(x.a)), cat: String(x.cat || 'fuori'), acc: String(x.acc || mainAcc()), need: x.need === 'rinv' ? 'rinv' : 'need', until: +x.until || 0, pid: String(x.pid || ''), due: String(x.due || ''), xb: x.xb ? 1 : 0, gid: String(x.gid || ''),
@@ -956,7 +1013,7 @@ function billAvg() {
 function billsOf(k, ym) { if (!ym || ym > curYM()) return billAvg(); return r2(monthTx(ym).filter(t => t.kind === 'out' && t.cat === k).reduce((a, t) => a + t.a, 0)); }
 function baseOf(b, ym) {
   if (!b) return 0;
-  if (b.auto) { const others = budgets().filter(x => !x.auto).reduce((s, x) => s + baseOf(x, ym), 0); const inc = ym && ym <= curYM() ? r2(fixedIncomeMonth(ym) + shareExtra(ym)) : incomeTotal(); return ym ? r2(inc - others) : Math.max(0, r2(inc - others)); }
+  if (b.auto) { const others = budgets().filter(x => !x.auto).reduce((s, x) => s + baseOf(x, ym), 0); const inc = ym && ym <= curYM() ? r2(fixedIncomeMonth(ym) + shareExtra(ym)) : incomeTotal(), aq = annQ(ym); return ym ? r2(inc - others - aq) : Math.max(0, r2(inc - others - aq)); }
   if (b.bills) return billsOf(b.k, ym);
   if (b.pct) return r2((ym ? fixedIncomeMonth(ym) : incomeTotal()) * b.pct / 100 + (isShareK(b.k) ? shareExtra(ym) : 0));
   if (b.rec) return recBudget(b.k, ym);
@@ -1047,7 +1104,7 @@ function catStats(ym, excludeTxId, excludeRec) {
     const eff = r2(base + inS - outS);
     const spent = b.og ? (() => { const ga = (goalById(b.og) || {}).acc; return ga ? tx.filter(t => t.kind === 'move' && t.to === ga && t.acc !== ga).reduce((a, t) => a + t.a, 0) : 0; })() : b.auto
       ? tx.filter(t => t.kind === 'move' && (t.to === 'Fondo casa' || potAccs().includes(t.to)) && t.acc !== 'Fondo casa').reduce((a, t) => a + t.a, 0)
-      : tx.filter(t => t.kind === 'out' && t.cat === b.k && !t.xb && (!t.qd || t.qd === ym)).reduce((a, t) => a + t.a, 0) + (isShareK(b.k) ? TX().filter(t => t.kind === 'out' && t.cat === b.k && !t.xb && !t.plan && t.qd === ym && t.d.slice(0, 7) !== ym).reduce((a, t) => a + t.a, 0) : 0);
+      : tx.filter(t => t.kind === 'out' && t.cat === b.k && !t.xb && (!t.qd || t.qd === ym)).reduce((a, t) => a + txBudA(t), 0) + (isShareK(b.k) ? TX().filter(t => t.kind === 'out' && t.cat === b.k && !t.xb && !t.plan && t.qd === ym && t.d.slice(0, 7) !== ym).reduce((a, t) => a + t.a, 0) : 0);
     let pd = r2(b.auto ? (pend.__fondo || 0) : (pend[b.k] || 0) + planned.filter(t => t.cat === b.k).reduce((a, t) => a + t.a, 0));
     if (!b.auto && wres[b.k]) { const fx = wres[b.k].fix || 0, ln = wres[b.k].loan || 0; pd = r2(pd + fx + Math.min(ln, Math.max(0, eff - spent - pd - fx))); }
     if (b.auto && dp) return Object.assign({}, b, {n: 'Salvadanaio debiti', e: '🏛️', sav: true, savWait: salWait && eff > 0, base, inS: r2(inS), outS: r2(outS), eff, spent: eff, pend: 0, left: 0, pct: 1});
@@ -1741,7 +1798,7 @@ function saveConfig(c) {
   saveLocal(); return Promise.resolve(true);
 }
 const stripId = o => { const c = Object.assign({}, o); delete c.id; return c; };
-const addTx = async t => ((t.kind === 'out' || t.kind === 'move') && t.acc && !(await lockGate(t.acc)) ? false : put('tx', t._id || newId(), Object.assign(stripId(normTx('x', t)), {who: t.who || meNow(), by: S.uid || '', ts: Date.now()})));
+const addTx = async t => ((t.kind === 'out' || t.kind === 'move') && t.acc && !(await lockGate(t.acc)) ? false : put('tx', t._id || newId(), Object.assign(stripId(normTx('x', t)), {who: t.who || meNow(), by: S.uid || '', ts: Date.now()}, t.kind === 'out' && !t.sv ? {sv: guessSv(t.cat, t.note)} : {})));
 const addShift = s => put('shifts', newId(), Object.assign(stripId(normShift('x', s)), {who: s.who || meNow(), by: S.uid || '', ts: Date.now()}));
 const addWait = async w => {
   const id = newId(), needP = ['48h', 'loan', 'extra', 'over', 'goal'].includes(w.type);
@@ -1923,15 +1980,68 @@ function catInfoHTML(k, ym) {
     for (const t of TX().filter(t => t.kind === 'out' && t.cat === k && !t.xb && !t.plan && t.qd === ym && t.d.slice(0, 7) !== ym)) h += line(esc(t.note || catName(t)), `${dm(t.d)} · ${t.d.slice(0, 7) < ym ? 'speso prima per lei' : 'anticipo'}`, '−' + eur(t.a), 'o', `data-act="edit-tx" data-id="${esc(t.id)}"`);
   } else h = line(`Budget di ${mn}`, b0.rec ? 'somma dei pagamenti ricorrenti' : b0.pct ? 'quota delle entrate' : b0.bills ? 'bollette del mese' : '', eur(b.base));
   for (const x of sh) { const inn = x.to === k, o = bud(inn ? x.from : x.to); h += line(`${inn ? '↗ Da' : '↘ A'} ${esc(o ? o.n : (inn ? x.from : x.to))}`, `${esc(x.why || 'Spostamento')}${x.ts ? ' · ' + dm(new Date(x.ts).toISOString().slice(0, 10)) : ''}`, amt(inn ? x.a : -x.a), inn ? 'g' : 'o'); }
-  for (const t of T) h += line(esc(t.note || catName(t)), dm(t.d) + (t.pid ? ' · prestito' : '') + (t.rev ? ' · da controllare' : ''), '−' + eur(t.a), 'o', `data-act="edit-tx" data-id="${esc(t.id)}"`);
+  for (const t of T) { const ba = txBudA(t), an = ba < t.a - 0.005; h += line(esc(t.note || catName(t)), dm(t.d) + (svLabel(t) ? ' · ' + esc(svLabel(t)) : '') + (an ? ` · ${eur(r2(t.a - ba))} dal fondo annuali` : '') + (t.pid ? ' · prestito' : '') + (t.rev ? ' · da controllare' : ''), '−' + eur(ba), 'o', `data-act="edit-tx" data-id="${esc(t.id)}"`); }
   for (const r of pend) h += line(`${esc(r.n)} <span class="a">in arrivo</span>`, `il ${r.day}`, '−' + eur(recAmount(r)), 'a', `data-act="rec-tap" data-id="${esc(r.id)}"`);
   for (const w of waits) h += line(`${esc(w.desc || 'Richiesta')} <span class="a">in attesa</span>`, 'soldi tenuti da parte', '−' + eur(w.a), 'a');
   const flex = !b0.l && !b0.auto;
   return `<h3 class="sh-title">${esc(b0.e)} ${esc(b0.n)}</h3><p class="sh-sub">${mn[0].toUpperCase() + mn.slice(1)} · ${b0.l ? 'intoccabile' : 'flessibile'}${catHint(b0) ? ' · ' + esc(catHint(b0)) : ''}</p>
     <div class="card tight ci">${h}<div class="ci-r ci-tot"><div>${b.left < -0.005 ? (isShareK(k) ? 'Ha preso in più' : 'Sforata di') : (isShareK(k) && b.left > 0.005 ? 'Ancora da dare' : 'Restano')}</div><b class="num ${b.left < -0.005 ? 'r' : 'g'}">${eur(Math.abs(b.left))}</b></div></div>
     ${T.length ? '<p class="ss" style="margin:-4px 4px 10px">Tocca una spesa per modificarla o spostarla in un’altra voce.</p>' : ''}
+    ${svBreakHTML(k, ym)}
     ${isShareK(k) && b.left < -0.005 && ym === curYM() ? `<button class="btn primary" data-act="share-adv">Scala ${eur(-b.left)} dalla quota di ${MONTHS[+addMonths(ym, 1).slice(5) - 1].toLowerCase()}</button>` : ''}
     ${ym === curYM() || isFut(ym) ? `<button class="btn primary" data-act="add-cat" data-cat="${esc(k)}">＋ Registra qui</button>${(flex || b.left < -0.005) && !(isShareK(k) && b.left < -0.005) ? `<button class="btn" data-act="${b.left < -0.005 ? 'shift-cover' : 'shift'}" data-to="${esc(k)}">${b.left < -0.005 ? 'Copri lo sforamento' : 'Sposta budget'}</button>` : ''}` : ''}`;
+}
+function svBreakHTML(k, ym) {
+  const b = bud(k); if (!b || b.auto || isShareK(k)) return '';
+  const L = subsOf(k), y = ym.slice(0, 4), out = TX().filter(t => t.kind === 'out' && t.cat === k && !t.plan && !t.skip);
+  const mon = out.filter(t => t.d.slice(0, 7) === ym), yr = out.filter(t => t.d.slice(0, 4) === y && t.d.slice(0, 7) <= ym);
+  const sum = (A, id) => r2(A.filter(t => (subOf(k, t.sv) ? t.sv : '') === id).reduce((a, t) => a + t.a, 0));
+  const rows = L.map(x => ({x, m: sum(mon, x.id), y: sum(yr, x.id)})).filter(r => r.m > 0.005 || r.y > 0.005).sort((p, q) => q.m - p.m || q.y - p.y);
+  const none = {m: sum(mon, ''), y: sum(yr, '')}, unc = out.filter(t => !subOf(k, t.sv) && t.d.slice(0, 7) >= addMonths(ym, -11)).length;
+  const R = (n, m, yy) => `<div class="ci-r"><div><div class="ell">${n}</div><small class="m ell">${eur(yy)} nel ${y}</small></div><b class="num" style="white-space:nowrap">${eur(m)}</b></div>`;
+  return `<div class="h-label" style="margin:6px 4px 6px">Per sottovoce · ${MONTHS[+ym.slice(5) - 1].toLowerCase()}</div><div class="card tight ci">${rows.length || none.y > 0.005 ? rows.map(r => R(`${annOf(k, r.x.id) ? '📆 ' : ''}${esc(r.x.n)}`, r.m, r.y)).join('') + (none.m > 0.005 || none.y > 0.005 ? R('<span class="m">Senza sottovoce</span>', none.m, none.y) : '') : '<p class="muted" style="font-size:13px;padding:6px 4px">Ancora nessuna spesa con sottovoce.</p>'}</div>
+    <div class="toolbar" style="flex-wrap:wrap;margin:0 0 10px">${unc ? `<button class="chip" data-act="sv-classify" data-k="${esc(k)}" type="button">🏷️ Classifica ${unc} ${unc === 1 ? 'spesa' : 'spese'} senza sottovoce</button>` : ''}<button class="chip" data-act="subs-edit" data-k="${esc(k)}" type="button">⚙️ Gestisci sottovoci</button></div>`;
+}
+/* gestione sottovoci di una voce: aggiungi, rinomina, elimina, rendi annuale */
+function openSubVoci(k) {
+  const b0 = bud(k); if (!b0) return;
+  const w = openSheet(`<h3 class="sh-title">${esc(b0.e)} ${esc(b0.n)} · sottovoci</h3><p class="sh-sub">Classificano le spese dentro la voce: il budget resta quello della voce. Se cambi un nome cambia dappertutto, anche nei movimenti già registrati. 📆 = spesa annuale (bollo, assicurazione…): ogni mese si mette da parte quanto serve per arrivare pronti alla scadenza.</p><div id="sv-rows"></div>
+    <button class="btn" data-sv="add" type="button">＋ Aggiungi sottovoce</button><button class="btn primary" data-sv="save" type="button">Salva</button>`);
+  w._rows = subsOf(k).map(x => { const a = annOf(k, x.id); return {id: x.id, n: x.n, kw: x.kw, an: !!a, aa: a ? String(a.a).replace('.', ',') : '', mm: a ? a.mm : +curYM().slice(5)}; });
+  const used = id => TX().filter(t => t.cat === k && t.sv === id).length;
+  const draw = () => { $('#sv-rows', w).innerHTML = w._rows.map((r, i) => `<div class="accard"><div class="edrow3" style="grid-template-columns:minmax(0,1fr) 42px 42px"><input class="plain" data-si="${i}" data-sf="n" value="${esc(r.n)}" placeholder="Nome sottovoce"><button class="tg ${r.an ? 'on' : ''}" data-sv="ann" data-i="${i}" type="button" aria-label="Spesa annuale">📆</button><button class="tg" data-sv="del" data-i="${i}" type="button" aria-label="Elimina sottovoce">✕</button></div>${r.an ? `<div class="row2" style="margin-top:4px"><div class="amtin"><input data-si="${i}" data-sf="aa" inputmode="decimal" value="${esc(r.aa)}" placeholder="Quanto l’anno"><b>€</b></div><select data-si="${i}" data-sf="mm">${MONTHS.map((n, j) => `<option value="${j + 1}" ${j + 1 === +r.mm ? 'selected' : ''}>Scade a ${n.toLowerCase()}</option>`).join('')}</select></div>` : ''}${used(r.id) ? `<small class="m" style="display:block;margin:4px 2px 0">${used(r.id)} movimenti</small>` : ''}</div>`).join('') || '<p class="muted" style="font-size:13px">Nessuna sottovoce.</p>'; };
+  const sync = () => $$('[data-si]', w).forEach(el => { const r = w._rows[+el.dataset.si]; if (r) r[el.dataset.sf] = el.value; });
+  draw();
+  w.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-sv]'); if (!btn) return; sync(); const i = +btn.dataset.i, act = btn.dataset.sv;
+    if (act === 'add') { w._rows.push({id: '', n: '', kw: [], an: false, aa: '', mm: +curYM().slice(5)}); draw(); const L = $$('[data-sf="n"]', w); if (L.length) L[L.length - 1].focus(); return; }
+    if (act === 'ann') { w._rows[i].an = !w._rows[i].an; draw(); return; }
+    if (act === 'del') { const r = w._rows[i], n = r.id ? used(r.id) : 0; if (!(await confirmSheet(`Eliminare «${esc(r.n || 'sottovoce')}»?`, n ? `${n} movimenti resteranno nella voce ${esc(b0.n)}, senza sottovoce.` : 'Non è usata da nessun movimento.', 'Elimina', true))) return; w._rows.splice(i, 1); draw(); return; }
+    if (act === 'save') {
+      const rows = w._rows.filter(r => r.n.trim()); const names = rows.map(r => norm(r.n.trim()));
+      if (new Set(names).size !== names.length) { toast('Due sottovoci hanno lo stesso nome'); return; }
+      const bad = rows.find(r => r.an && !(parseAmt(r.aa) > 0)); if (bad) { toast(`Scrivi quanto costa l’anno «${bad.n}»`); return; }
+      const c = clone(cfg()), b = c.budgets.find(x => x.k === k), ids = new Set();
+      b.subs = rows.map(r => { let id = r.id || subSlug(r.n); if (!r.id) while (ids.has(id) || rows.some(z => z !== r && z.id === id)) id += '-2'; ids.add(id); r.id = id; return {id, n: r.n.trim(), kw: r.kw || []}; });
+      c.annual = (c.annual || []).filter(a => !(a.k === k && !rows.some(r => r.id === a.sv && r.an)));
+      for (const r of rows.filter(r => r.an)) { const a = c.annual.find(z => z.k === k && z.sv === r.id); const it = {id: a ? a.id : newId(), n: `${r.n.trim()} · ${b.n}`, a: r2(parseAmt(r.aa)), mm: +r.mm, k, sv: r.id}; c.annual = c.annual.filter(z => z.id !== it.id).concat(it); }
+      if (c.annual.some(a => a.k) && !c.annStart) c.annStart = curYM();
+      const gone = TX().filter(t => t.cat === k && t.sv && !ids.has(t.sv));
+      if (await saveConfig(c) === false) return;
+      for (const t of gone) await put('tx', t.id, Object.assign(stripId(t), {sv: ''}));
+      closeSheet(w); toast('Sottovoci salvate ✓'); render();
+    }
+  });
+}
+/* classifica le spese senza sottovoce: l'app propone, tu confermi */
+function openSvClassify(k) {
+  const b0 = bud(k), from = addMonths(S.ym, -11), L = TX().filter(t => t.kind === 'out' && t.cat === k && !t.plan && !t.skip && !subOf(k, t.sv) && t.d.slice(0, 7) >= from).sort((a, b) => b.d < a.d ? -1 : 1);
+  if (!L.length) { toast('Tutte le spese hanno la sottovoce ✓'); return; }
+  const opts = sel => `<option value="">— nessuna —</option>` + subsOf(k).map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.n)}</option>`).join('');
+  const w = openSheet(`<h3 class="sh-title">🏷️ Classifica · ${esc(b0.n)}</h3><p class="sh-sub">${L.length === 1 ? '1 spesa' : L.length + ' spese'} degli ultimi 12 mesi senza sottovoce. Dove l’app riconosce la descrizione la sottovoce è già scelta: controlla e salva.</p>
+    <div class="card tight" style="margin:0">${L.map((t, i) => `<div class="setrow" style="cursor:default;gap:10px"><span style="min-width:0;flex:1"><span class="ell" style="display:block">${esc(t.note || catName(t))}</span><small>${dm(t.d)} · ${eur(t.a)}</small></span><select data-ci="${i}" style="max-width:48%">${opts(guessSv(k, t.note))}</select></div>`).join('')}</div>
+    <button class="btn primary" data-act="sv-classify-save" style="margin-top:12px">Salva</button>`);
+  w._L = L;
 }
 function openCatInfo(k) {
   const ym = S.ym, h = catInfoHTML(k, ym); if (!h) return;
@@ -2232,7 +2342,7 @@ function txListHTML() {
     const sign = t.kind === 'in' ? '+' : t.kind === 'out' ? '−' : '';
     const col = t.kind === 'in' ? 'g' : t.kind === 'move' ? 'v' : 'o';
     const sub = t.kind === 'move' ? `${esc(t.acc)} → ${esc(t.to)}` : `${esc(catName(t))} · ${esc(t.acc)}`;
-    const tags = (t.plan ? ' · <span class="a">prevista</span>' : '') + (t.unpaid ? ' · <span class="a">da pagare</span>' : '') + (t.pid ? (t.kind === 'in' ? ' · rientro prestito' : t.rec ? ' · a carico di ' + esc((personOf(t.pid) || {}).n || '') : ' · prestito') : t.xb ? ' · escluso dal budget' : '') + (t.over ? ' · <span class="r">sforamento</span>' : '') + (t.qd && isShareK(t.cat) ? ` · <span class="a">dalla quota di ${MS[+t.qd.slice(5) - 1]}</span>` : '') + (t.rev ? ' · <span class="a">⚡ da controllare</span>' : '') + (t.shx > 0 && shareB() ? ` · ${eur(t.shx)} nella quota di ${esc(shareN())}` : '');
+    const tags = (t.plan ? ' · <span class="a">prevista</span>' : '') + (t.unpaid ? ' · <span class="a">da pagare</span>' : '') + (t.pid ? (t.kind === 'in' ? ' · rientro prestito' : t.rec ? ' · a carico di ' + esc((personOf(t.pid) || {}).n || '') : ' · prestito') : t.xb ? ' · escluso dal budget' : '') + (t.over ? ' · <span class="r">sforamento</span>' : '') + (t.qd && isShareK(t.cat) ? ` · <span class="a">dalla quota di ${MS[+t.qd.slice(5) - 1]}</span>` : '') + (t.rev ? ' · <span class="a">⚡ da controllare</span>' : '') + (t.shx > 0 && shareB() ? ` · ${eur(t.shx)} nella quota di ${esc(shareN())}` : '') + (svLabel(t) ? ' · ' + esc(svLabel(t)) : '');
     h += `<div class="txr" data-act="edit-tx" data-id="${t.id}"><div class="bico" style="--c:${esc(catColor(t))}">${esc(catEmoji(t))}</div>
       <div style="min-width:0"><div class="t1">${esc(t.note || catName(t))}</div><div class="t2">${whoChip(t.by, t.who)}${sub}${tags}</div></div>
       <div class="amt num ${t.skip ? 'm' : col}">${t.skip ? 'saltato' : (t.a > 0.004 ? sign : '') + eur(t.a)}</div></div>`;
@@ -2353,13 +2463,14 @@ function historySVG(endYM) {
   return h + `<defs><linearGradient id="hbG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3BF0A8"/><stop offset="1" stop-color="#0E8F6A"/></linearGradient><linearGradient id="hbR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A7A"/><stop offset="1" stop-color="#C2433A"/></linearGradient></defs></svg>`;
 }
 function incomeCardHTML(ym, st) {
-  const ib = incomeBreak(ym), voci = r2(st.filter(b => !b.auto).reduce((a, b) => a + b.eff, 0)), diff = r2(ib.tot - voci), dp = phaseAt(ym), fut = isFut(ym);
+  const ib = incomeBreak(ym), voci = r2(st.filter(b => !b.auto).reduce((a, b) => a + b.eff, 0)), aq = annQ(ym), diff = r2(ib.tot - voci - aq), dp = phaseAt(ym), fut = isFut(ym);
   const row = (l, sub, v, cls) => `<div class="pr" style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px"><span>${l}${sub ? `<br><small class="m">${sub}</small>` : ''}</span><b class="num ${cls || ''}" style="white-space:nowrap">${v}</b></div>`;
   return `<div class="card bil-income" style="--i:1"><div class="h-label">Entrate e budget del mese</div>
     ${ib.rows.map(x => row(esc(x.n), esc(x.note) + (x.got > 0 && Math.abs(x.got - x.exp) > 0.5 ? ` · previsto ${eur(x.exp)}` : ''), eur(x.a), x.got > 0 ? 'g' : '')).join('')}
     <div style="border-top:1px solid var(--stroke2);margin:4px 0"></div>
     ${row('<b>Entrate del mese</b>', fut ? 'previste' : ib.wait > 0.005 ? `${eur(ib.arrived)} arrivate · ${eur(ib.wait)} attese` : 'tutte arrivate', eur(ib.tot))}
     ${row('Voci del budget', 'intoccabili + flessibili', '−' + eur(voci))}
+    ${aq > 0.005 ? row('📆 Spese annuali', 'messe da parte questo mese', '−' + eur(aq)) : ''}
     ${row(`<b>${diff >= 0 ? (dp ? 'Avanza per i debiti' : 'Avanza per il fondo casa') : 'Mancano'}</b>`, diff >= 0 ? 'è il salvadanaio del mese' : 'le voci superano le entrate: lo copre il cuscinetto alla chiusura', (diff >= 0 ? '+' : '−') + eur(Math.abs(diff)), diff >= 0 ? 'g' : 'r')}
     ${ib.extra > 0.005 ? row('Entrate extra', 'tredicesima, rientri, altro: fuori dal budget', '+' + eur(ib.extra)) : ''}
     ${ib.yearly.map(y => row(esc(y.n), `fuori budget · va ${dp ? 'ai debiti' : 'al fondo casa'}`, '+' + eur(y.a), 'g')).join('')}
@@ -2390,6 +2501,7 @@ function flowHTML(ym) {
   if (mvOut > 0.005) h += R('<b>Messi da parte</b>', [...new Set(mv.filter(t => t.acc === ma).map(t => t.to))].map(esc).join(' · '), '−' + eur(mvOut), 'v');
   if (pendA > 0.005) h += R('<b>Ancora da pagare</b>', `${pend.length} pagamenti`, '−' + eur(pendA), 'a') + pend.sort((p, q) => q.a - p.a).map(r => `<div class="ci-r ci-sub"><div class="ell">${esc(r.n)} · il ${r.d}</div><b class="num">${eur(r.a)}</b></div>`).join('');
   h += `<div class="ci-r ci-tot"><div><div class="ell">${cur ? 'Resta sul conto' : 'Avanzato sul conto'}</div><small class="m ell">${cur ? 'a fine mese, previsto' : 'nel mese'}</small></div><b class="num ${endA < -0.005 ? 'r' : 'g'}">${endA < -0.005 ? '−' : '+'}${eur(Math.abs(endA))}</b></div>`;
+  if (annPot(ym) > 0.005) h += `<div class="ci-r ci-sub" data-act="annual-info" style="cursor:pointer"><div class="ell">📆 di cui per le spese annuali</div><b class="num">${eur(annPot(ym))}</b></div>`;
   const warn = st.filter(b => !b.auto && b.left < -0.005).map(b => {
     if (isShareK(b.k)) {
       const sx = shareExtra(ym), prev = r2(TX().filter(t => t.kind === 'out' && t.cat === b.k && !t.xb && !t.plan && t.qd === ym && t.d.slice(0, 7) !== ym).reduce((a, t) => a + t.a, 0)), given = r2(b.spent - prev);
@@ -2422,7 +2534,7 @@ function bilHTML() {
       <div class="legend"><span><i style="background:#2EE59D"></i>Dentro il budget</span><span><i style="background:#FF6B5E"></i>Sforato</span><span><i style="background:transparent;border:1px dashed #fff"></i>Budget</span></div></div>
     </div><div>
     <div class="card tight bil-voci" style="--i:2"><div class="trow h"><span>Voce</span><span>Budget</span><span>Speso</span><span>Resta</span></div>
-      <div class="day" style="margin:8px 2px 2px">Intoccabili</div>${locked.map(row).join('')}${fondo ? row(fondo) : ''}
+      <div class="day" style="margin:8px 2px 2px">Intoccabili</div>${locked.map(row).join('')}${annQ(S.ym) > 0.005 || annPot(S.ym) > 0.005 ? `<div class="trow" data-act="annual-info" style="cursor:pointer"><span class="nm">📆 Spese annuali</span><span class="num">${eurR(annQ(S.ym))}</span><span class="num">${eurR(annQ(S.ym))}</span><span class="num g">✓</span></div>` : ''}${fondo ? row(fondo) : ''}
       <div class="day" style="margin:12px 2px 2px">Flessibili</div>${flex.map(row).join('')}
       ${st.some(x => x.pend) ? '<div class="muted" style="font-size:12px;margin:10px 2px 2px"><span class="a">+ in arancione</span>: pagamenti ricorrenti in arrivo, già contati nel budget ma non ancora pagati.</div>' : ''}</div>
     <div class="sec-title">Spostamenti del mese <small>${sh.length}</small></div>
@@ -2673,10 +2785,38 @@ function ckGuess(w) {
   if (!w._catManual) { const k = guessCat(d, buyable); if (k && selCat(w, 'ck-cat', k)) w._catAuto = true; }
   const h = $('#ck-hint', w); if (h) h.innerHTML = catHintHTML(picked(w, 'ck-cat') || 'spesa', !w._catManual && w._catAuto, d);
 }
+function svChipsHTML(w) {
+  const t = w._t; if (t.kind !== 'out' || !bud(t.cat) || bud(t.cat).auto) return '';
+  const from = addMonths(curYM(), -6), use = {}; for (const x of TX()) if (x.cat === t.cat && x.sv && x.d.slice(0, 7) >= from) use[x.sv] = (use[x.sv] || 0) + 1;
+  const L = subsOf(t.cat).slice().sort((a, b) => (use[b.id] || 0) - (use[a.id] || 0)), on = subOf(t.cat, t.sv), an = on && annOf(t.cat, t.sv);
+  return `<div style="margin-top:8px"><small class="m" style="display:block;margin:0 2px 4px">Sottovoce · facoltativa</small><div class="toolbar" style="flex-wrap:wrap;margin:0">${L.map(x => `<button class="chip ${on && on.id === x.id ? 'on' : ''}" data-act="tx-sv" data-v="${esc(x.id)}" type="button">${annOf(t.cat, x.id) ? '📆 ' : ''}${esc(x.n)}</button>`).join('')}<button class="chip" data-act="tx-sv-new" type="button">＋ Nuova</button></div>
+    ${an ? `<p class="muted" style="font-size:12.5px;margin:6px 2px 0">📆 Spesa annuale: la paga il fondo spese annuali (oggi ${eur(annPot())}), non il budget del mese. Se il fondo non basta, il resto va sulla voce.</p>` : ''}</div>`;
+}
+function refreshSv(w, keepManual) {
+  const t = w._t; if (!t) return;
+  if (!(keepManual && w._svManual && subOf(t.cat, t.sv))) { t.sv = guessSv(t.cat, t.note); w._svManual = false; }
+  const box = $('#tx-sv', w); if (box) box.innerHTML = svChipsHTML(w);
+}
+function askName(title, sub, ph) {
+  return new Promise(res => {
+    const w = openSheet(`<h3 class="sh-title">${title}</h3>${sub ? `<p class="sh-sub">${sub}</p>` : ''}<label class="fld"><input id="an-x" maxlength="30" placeholder="${esc(ph || '')}" autocomplete="off"></label><button class="btn primary" data-ok="1">Aggiungi</button>`);
+    let done = false; const fin = v => { if (done) return; done = true; res(v); };
+    w.addEventListener('click', e => { if (e.target.closest('[data-ok]')) { const v = $('#an-x', w).value.trim(); if (!v) { toast('Scrivi un nome'); return; } fin(v); closeSheet(w); } });
+    const mo = new MutationObserver(() => { if (!document.body.contains(w)) { mo.disconnect(); fin(''); } }); mo.observe(document.body, {childList: true, subtree: true});
+    setTimeout(() => { const i = $('#an-x', w); if (i) i.focus(); }, 250);
+  });
+}
+async function addSub(k, n) {
+  const c = clone(cfg()), b = c.budgets.find(x => x.k === k); if (!b) return '';
+  const old = (b.subs || []).find(x => norm(x.n) === norm(n)); if (old) return old.id;
+  let id = subSlug(n); while ((b.subs || []).some(x => x.id === id)) id += '-2';
+  b.subs = (b.subs || []).concat({id, n, kw: []});
+  return (await saveConfig(c)) !== false ? id : '';
+}
 function txGuess(w) {
   if (!w._t || w._t.kind !== 'out' || w._ex || w._catManual) return;
-  const k = guessCat(w._t.note || '', b => !b.bills); if (!k || k === w._t.cat) return;
-  if (selCat(w, 'tx-cat', k)) { w._t.cat = k; const h = $('#tx-hint', w); if (h) h.innerHTML = catHintHTML(k, true, '\u0000tx'); }
+  const k = guessCat(w._t.note || '', b => !b.bills) || svCatGuess(w._t.note || ''); if (!k || k === w._t.cat) return;
+  if (selCat(w, 'tx-cat', k)) { w._t.cat = k; const h = $('#tx-hint', w); if (h) h.innerHTML = catHintHTML(k, true, '\u0000tx'); refreshSv(w); }
 }
 function catGrid(sel, group, opts = {}) {
   const st = opts.stats || catStats(curYM());
@@ -3003,13 +3143,14 @@ function openTx(existing, opts = {}) {
 }
 function drawTx(w) {
   const t = w._t, ex = w._ex;
+  if (t.sv === undefined) t.sv = t.kind === 'out' ? guessSv(t.cat, t.note) : '';
   if (t.oblig === undefined) t.oblig = t.kind === 'out' && t.cat === 'straord';
   const tred = treddResidual();
   const splitRows = () => `<div class="fld"><span>Parti dell\u2019entrata · totale ${eur(splitSum(w))}</span>${w._split.map((p, i) => `<div class="edrow3" style="grid-template-columns:minmax(0,1fr) 112px 42px"><select class="plain" data-sp="${i}" data-spf="cat">${cfg().incomeCats.map(c => `<option ${c === p.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select><input class="plain" data-sp="${i}" data-spf="a" inputmode="decimal" value="${esc(p.a || '')}" placeholder="0,00"><button class="tg" data-act="sp-del" data-i="${i}" type="button" aria-label="Togli parte">✕</button></div>`).join('')}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><button class="chipbtn" data-act="sp-add" type="button">+ Aggiungi parte</button><button class="chipbtn" data-act="sp-off" type="button">Una sola voce</button></div></div>`;
   const ogL = t.kind === 'out' && !w._rec && !(ex && ex.rec) ? cfg().goals.filter(g => isSpendGoal(g) && (gPhase(g) === 'live' || g.id === t.og)) : [];
   const ogPart = ogL.length ? `<div class="fld"><span>Dove va</span><div class="toolbar" style="flex-wrap:wrap;margin:0">${[['', '📊 Budget del mese']].concat(ogL.map(g => [g.id, `🎯 ${esc(g.n)} · restano ${eur0(r2((+g.target || 0) - goalSpent(g.id)))}`])).map(([v, l]) => `<button class="chip ${(t.og || '') === v ? 'on' : ''}" data-act="tx-og" data-v="${esc(v)}" type="button">${l}</button>`).join('')}</div>${t.og ? `<p class="muted" style="font-size:12.5px;margin:6px 2px 0">Fuori dal budget del mese. I soldi escono dal salvadanaio dell\u2019obiettivo (oggi ${eur(Math.max(0, goalPot(goalById(t.og))))}); se non bastano, il resto dal conto scelto.</p>` : ''}</div>` : '';
-  const catPart = ogPart + (t.kind === 'out' && (t.oblig || t.og || t.loan) ? '' : t.kind === 'out' ? `<div class="fld"><span>Voce di budget · quanto resta</span>${catGrid(t.cat, 'tx-cat', {stats: catStats(t.d.slice(0, 7), ex && ex.id)})}<div id="tx-hint">${catHintHTML(t.cat, false, '\u0000tx')}</div></div>`
+  const catPart = ogPart + (t.kind === 'out' && (t.oblig || t.og || t.loan) ? '' : t.kind === 'out' ? `<div class="fld"><span>Voce di budget · quanto resta</span>${catGrid(t.cat, 'tx-cat', {stats: catStats(t.d.slice(0, 7), ex && ex.id)})}<div id="tx-hint">${catHintHTML(t.cat, false, '\u0000tx')}</div><div id="tx-sv">${svChipsHTML(w)}</div></div>`
     : t.kind === 'in' ? (w._split ? splitRows() : `<div class="fld"><span>Tipo di entrata</span>${chipsGrid(cfg().incomeCats.filter(c => c !== 'Rientro prestito').concat('Rientro prestito'), t.cat, 'tx-icat').replace('data-v="Rientro prestito">Rientro prestito<', 'data-v="Rientro prestito">🤝 Rientro prestito<')}${!ex && t.cat !== 'Rientro prestito' ? '<button class="chipbtn" data-act="sp-on" type="button" style="margin-top:4px">＋ Dividi in più voci (es. stipendio + tredicesima)</button>' : ''}</div>${t.cat === 'Rientro prestito' ? rpFieldHTML(t) : ''}`)
     : `<div class="row2"><label class="fld"><span>Da</span><select id="tx-acc">${accOpts(t.acc)}</select></label><label class="fld"><span>A</span><select id="tx-to">${accOpts(t.to || 'Fondo casa')}</select></label></div>`);
   $('#tx-body', w).innerHTML = `<h3 class="sh-title">${ex ? 'Modifica movimento' : 'Nuovo movimento'}</h3><p class="sh-sub">${ex && (ex.who || ex.by) ? 'Registrato da ' + esc(ex.who || nameOf(ex.by) || 'qualcuno') + ' · ' : ''}${ex ? dateShort(ex.d) : 'Entrate, uscite e versamenti, insieme.'}</p>
@@ -3116,7 +3257,7 @@ async function saveTx(w, coverFrom, asOver) {
   if (planF && t.kind === 'in' && cfg().income.some(i => i.n === t.cat)) { toast(`${t.cat} è già previsto ogni mese: qui aggiungi solo entrate in più`); return; }
   if (planF && t.kind === 'in' && (cfg().yearly || []).some(y => norm(y.n) === norm(t.cat))) { toast(`La ${t.cat.toLowerCase()} è già nel piano: la cambi in Obiettivi → Entrate in arrivo ogni anno`); return; }
   const unp = t.kind === 'out' && (bud(t.cat) || {}).bills && t.unpaid ? 1 : 0;
-  const doc = {kind: t.kind, a, cat: t.kind === 'move' ? '' : t.cat, note: t.note, d: t.d, acc: t.acc, to: t.kind === 'move' ? t.to : '', xb: t.kind === 'out' ? !!t.xb : false, src: t.kind === 'out' ? t.src : '', goal: t.goal || '', over: !!asOver, rec: (ex && ex.rec) || w._rec || '', plan: planF, unpaid: unp, due: unp ? (t.due || '') : (ex && ex.due) || '', og: ogG ? ogG.id : ''};
+  const doc = {kind: t.kind, a, cat: t.kind === 'move' ? '' : t.cat, note: t.note, d: t.d, acc: t.acc, to: t.kind === 'move' ? t.to : '', xb: t.kind === 'out' ? !!t.xb : false, src: t.kind === 'out' ? t.src : '', goal: t.goal || '', over: !!asOver, rec: (ex && ex.rec) || w._rec || '', plan: planF, unpaid: unp, due: unp ? (t.due || '') : (ex && ex.due) || '', og: ogG ? ogG.id : '', sv: t.kind === 'out' && subOf(t.cat, t.sv) ? t.sv : ''};
   if (ogG) w._txid = ex ? ex.id : w._fixedId || w._txid || newId();
   if (ex && ex.pid) Object.assign(doc, {pid: ex.pid, who: ex.who || ''});
   if (w._loanPid && !ex) Object.assign(doc, {pid: w._loanPid, due: w._loanDue || ''});
@@ -3848,13 +3989,13 @@ function drawBudgets(w) {
       : sys ? `<input data-i="${i}" data-f="a" inputmode="decimal" value="" placeholder="${b.rec ? esc(fmtN(recBudget(b.k), 0)) + ' auto' : 'variabile'}" aria-label="Importo fisso (vuoto = automatico)">`
       : `<input data-i="${i}" data-f="a" inputmode="decimal" value="${b.a}">`;
     return `<div class="edrow4"><input class="em" data-i="${i}" data-f="e" value="${esc(b.e)}" aria-label="Emoji"><input data-i="${i}" data-f="n" value="${esc(b.n)}" placeholder="Nome voce">${amt}<button class="tg ${b.l ? 'on' : ''}" data-act="bud-lock" data-i="${i}" aria-label="Intoccabile">${b.l ? '🔒' : '🔓'}</button><button class="tg" data-act="bud-del" data-i="${i}" aria-label="Elimina voce">✕</button></div>`;
-  }).join('') + `<p class="muted" style="font-size:12.5px;margin:2px 4px 10px">🔒 intoccabile · 🔓 flessibile: da lì si possono prendere soldi per coprire altre voci. Nelle voci con «auto» l’importo è la somma dei pagamenti ricorrenti (o delle bollette): se scrivi una cifra diventa un importo fisso.</p>`;
+  }).join('') + `<button class="btn" data-act="subs-pick" type="button">🏷️ Sottovoci delle voci</button><p class="muted" style="font-size:12.5px;margin:2px 4px 10px">🔒 intoccabile · 🔓 flessibile: da lì si possono prendere soldi per coprire altre voci. Nelle voci con «auto» l’importo è la somma dei pagamenti ricorrenti (o delle bollette): se scrivi una cifra diventa un importo fisso.</p>`;
   updBudTot(w);
 }
 function updBudTot(w) {
-  const others = w._rows.filter(b => !b.auto).reduce((s, b) => s + (b.pct ? r2(incomeTotal() * b.pct / 100) : b.rec ? recBudget(b.k) : b.bills ? billAvg() : (+b.a || 0)), 0), fondo = r2(incomeTotal() - others);
+  const others = w._rows.filter(b => !b.auto).reduce((s, b) => s + (b.pct ? r2(incomeTotal() * b.pct / 100) : b.rec ? recBudget(b.k) : b.bills ? billAvg() : (+b.a || 0)), 0), fondo = r2(incomeTotal() - others - annQ());
   $('#bud-tot', w).className = 'banner ' + (fondo < 0 ? 'red' : 'green');
-  $('#bud-tot', w).innerHTML = `<div class="ic">${fondo < 0 ? '⚠️' : '🔐'}</div><div><b>${debtPhase() ? 'Salvadanaio debiti' : 'Fondo casa'}: ${eur(Math.max(0, fondo))} al mese</b>${fondo < 0 ? `Le voci superano le entrate previste di ${eur(-fondo)}: taglia qualcosa.` : `Entrate ${eur0(incomeTotal())} − voci ${eur0(others)}.`}</div>`;
+  $('#bud-tot', w).innerHTML = `<div class="ic">${fondo < 0 ? '⚠️' : '🔐'}</div><div><b>${debtPhase() ? 'Salvadanaio debiti' : 'Fondo casa'}: ${eur(Math.max(0, fondo))} al mese</b>${fondo < 0 ? `Le voci superano le entrate previste di ${eur(-fondo)}: taglia qualcosa.` : `Entrate ${eur0(incomeTotal())} − voci ${eur0(others)}${annQ() > 0.005 ? ` − spese annuali ${eur0(annQ())}` : ''}.`}</div>`;
 }
 function openAccounts(first) {
   const w = openSheet(`<h3 class="sh-title">${first ? 'Primo passo: i saldi di oggi' : 'Saldi dei conti'}</h3><p class="sh-sub">Scrivi quanto c\u2019è <b>oggi</b> su ogni conto. Da qui in poi l\u2019app li aggiorna da sola con i movimenti che registrate.${S.preview ? '<br><b class="a">Sei in anteprima: questi saldi non vengono salvati.</b>' : ''}</p><div id="acc-rows"></div>
@@ -4501,7 +4642,7 @@ const ACT = {
     const w = el.closest('.wrap'); if (!w) return;
     if (g.dataset.group === 'la-type') { readLoanAdd(w); w._l.type = el.dataset.v; drawLoanAdd(w); }
     if (g.dataset.group === 'ck-cat') { w._catManual = true; const h = $('#ck-hint', w); if (h) h.innerHTML = catHintHTML(el.dataset.v, false, ($('#ck-desc', w) || {}).value); }
-    if (g.dataset.group === 'tx-cat') { w._catManual = true; const h = $('#tx-hint', w); if (h) h.innerHTML = catHintHTML(el.dataset.v, false, '\u0000tx'); w._t.cat = el.dataset.v; }
+    if (g.dataset.group === 'tx-cat') { w._catManual = true; const h = $('#tx-hint', w); if (h) h.innerHTML = catHintHTML(el.dataset.v, false, '\u0000tx'); w._t.cat = el.dataset.v; refreshSv(w); }
     if (g.dataset.group === 'tx-cat' && !!(bud(el.dataset.v) || {}).bills !== !!(bud(w._t.cat) || {}).bills) { readTx(w); drawTx(w); }
     if (g.dataset.group === 'tx-paid') { readTx(w); drawTx(w); }
     if (g.dataset.group === 'ng-when' && w._g) ngNeed(w);
@@ -4552,6 +4693,13 @@ const ACT = {
   subs: () => openSubs(),
   'quick-help': () => openQuickHelp(),
   'cat-info': el => { if (el.dataset.k) openCatInfo(el.dataset.k); },
+  'tx-sv': el => { const w = el.closest('.wrap'); readTx(w); w._t.sv = w._t.sv === el.dataset.v ? '' : el.dataset.v; w._svManual = true; refreshSv(w, true); },
+  'tx-sv-new': async el => { const w = el.closest('.wrap'); readTx(w); const b = bud(w._t.cat); if (!b) return; const n = await askName(`Nuova sottovoce in ${esc(b.n)}`, 'Resta sotto la voce: serve solo a classificare.', 'es. Gomme invernali'); if (!n) return; const id = await addSub(w._t.cat, n); if (!id) return; w._t.sv = id; w._svManual = true; refreshSv(w, true); toast(`«${n}» aggiunta ✓`); },
+  'subs-edit': el => openSubVoci(el.dataset.k),
+  'subs-pick': () => { const L = budgets().filter(b => !b.auto && !isShareK(b.k)); const w = openSheet(`<h3 class="sh-title">🏷️ Sottovoci</h3><p class="sh-sub">Scegli la voce di cui vuoi gestire le sottovoci.</p><div class="card tight" style="margin:0">${L.map(b => `<div class="setrow" data-act="subs-edit" data-k="${esc(b.k)}"><span>${esc(b.e)} ${esc(b.n)}<br><small>${subsOf(b.k).length ? esc(subsOf(b.k).map(x => x.n).join(' · ')) : 'nessuna sottovoce'}</small></span><span class="m">›</span></div>`).join('')}</div>`); },
+  'sv-classify': el => openSvClassify(el.dataset.k),
+  'sv-classify-save': async el => { const w = el.closest('.wrap'); let n = 0; for (const s of $$('[data-ci]', w)) { const t = w._L[+s.dataset.ci]; if (t && s.value && s.value !== t.sv) { await put('tx', t.id, Object.assign(stripId(t), {sv: s.value})); n++; } } closeSheet(w); toast(n ? `${n} spese classificate ✓` : 'Niente da cambiare'); render(); },
+  'annual-info': () => openAnnualInfo(),
   'bil-voci': () => { const e = $('.bil-voci'); if (e) e.scrollIntoView({behavior: 'smooth', block: 'start'}); },
   'share-adv': async el => {
     const ym = curYM(), b = catStats(ym).find(x => isShareK(x.k)), r = shareRec(); if (!b || !r || b.left > -0.005) return;
@@ -4904,7 +5052,7 @@ document.addEventListener('input', e => {
   const w = e.target.closest && e.target.closest('.wrap');
   if (w && $('#bud-tot', w) && e.target.dataset.f) { syncRows(w); updBudTot(w); }
   if (w && e.target.dataset && e.target.dataset.sp !== undefined) { syncSplit(w); const a = $('#tx-a', w); if (a) a.value = nf2.format(splitSum(w)); const lab = a && a.closest('.wrap') ? $$('.fld>span', w).find(x => x.textContent.startsWith('Parti')) : null; if (lab) lab.textContent = 'Parti dell\u2019entrata · totale ' + eur(splitSum(w)); }
-  if (w && e.target.id === 'tx-note') { w._t.note = e.target.value; const b = $('#tx-sugg', w); if (b) b.innerHTML = suggHTML(w, 'tx'); txGuess(w); }
+  if (w && e.target.id === 'tx-note') { w._t.note = e.target.value; const b = $('#tx-sugg', w); if (b) b.innerHTML = suggHTML(w, 'tx'); txGuess(w); if (!w._svManual) refreshSv(w); }
   if (w && (e.target.id === 'ng-target' || e.target.id === 'ng-by' || e.target.id === 'ng-monthly')) ngNeed(w);
   if (w && e.target.id === 'faq-q') { const l = $('#faq-list', w); if (l) l.innerHTML = faqHTML(e.target.value); }
   if (w && e.target.id === 'ck-desc') { const b = $('#ck-sugg', w); if (b) b.innerHTML = suggHTML(w, 'ck'); ckGuess(w); }
@@ -7203,21 +7351,32 @@ function annualSoonHTML() {
 function annualCardHTML() {
   const L = annual();
   return `<div class="card goal"><div class="top"><div><div class="gt">📆 Spese annuali</div><div class="gs">Assicurazione, bollo, abbonamenti annuali, regali: mettendo da parte ogni mese non arrivano come sorpresa.</div></div></div>
-    ${L.length ? L.slice().sort((a, b) => a.mm - b.mm).map(a => `<div class="pr" data-act="annual-edit" data-id="${esc(a.id)}" style="display:flex;justify-content:space-between;font-size:14px;padding:6px 0;cursor:pointer"><span>${esc(a.n)} · ${MONTHS[+a.mm - 1].toLowerCase()}</span><b class="num">${eur(a.a)}</b></div>`).join('') + `<div class="vrule" style="margin-top:8px">Da mettere da parte: <b>${eur(annualQuota())} al mese</b></div>` : '<p class="muted" style="font-size:13px">Nessuna spesa annuale. Aggiungi quelle che hai, anche approssimative.</p>'}
+    ${L.length ? L.slice().sort((a, b) => a.mm - b.mm).map(a => `<div class="pr" data-act="annual-edit" data-id="${esc(a.id)}" style="display:flex;justify-content:space-between;font-size:14px;padding:6px 0;cursor:pointer"><span class="ell">${a.k ? '📆 ' : '⚪ '}${esc(a.n)} · ${MONTHS[+a.mm - 1].toLowerCase()}</span><b class="num">${eur(a.a)}</b></div>`).join('') + `<div class="vrule" style="margin-top:8px" data-act="annual-info">Messi da parte: <b>${eur(annPot())}</b>${annQ() > 0.005 ? ` · questo mese ${eur(annQ())}` : ''}${L.some(a => !a.k) ? '<br>⚪ = non collegata a una voce: tocca per sceglierla, così l’app mette da parte i soldi.' : ''}</div>` : '<p class="muted" style="font-size:13px">Nessuna spesa annuale. Aggiungi quelle che hai, anche approssimative.</p>'}
     <button class="btn" style="margin-top:8px" data-act="annual-edit" data-id="">+ Aggiungi spesa annuale</button></div>`;
 }
+function openAnnualInfo() {
+  const ym = S.ym, L = annLinked(), M = annUpTo(ym), free = (cfg().annual || []).filter(a => !a.k);
+  openSheet(`<h3 class="sh-title">📆 Spese annuali</h3><p class="sh-sub">Ogni mese si mette da parte quanto serve per arrivare pronti alla prossima scadenza; quando paghi, la spesa esce da qui e non dal budget della voce.</p>
+    <div style="text-align:center;margin:4px 0 12px"><div class="muted" style="font-size:13px">Messi da parte oggi</div><div class="num" style="font-size:34px;font-weight:900">${eur(annPot(ym))}</div><div class="muted" style="font-size:13px">${annQ(ym) > 0.005 ? `di cui ${eur(annQ(ym))} a ${MONTHS[+ym.slice(5) - 1].toLowerCase()}` : ''}</div></div>
+    <div class="card tight ci" style="margin:0">${L.map(a => { const sv = M.saved[a.id] || 0; return `<div class="ci-r" data-act="subs-edit" data-k="${esc(a.k)}" style="cursor:pointer"><div><div class="ell">${esc(a.n)}</div><small class="m ell">${eur(a.a)} a ${MONTHS[a.mm - 1].toLowerCase()} · pronti ${eur(sv)}</small></div><b class="num ${sv >= a.a - 0.005 ? 'g' : ''}">${Math.round(Math.min(1, sv / a.a) * 100)}%</b></div>`; }).join('') || '<p class="muted" style="font-size:13px;padding:6px">Nessuna spesa annuale collegata a una voce.</p>'}</div>
+    ${free.length ? `<div class="vrule" style="margin-top:10px">Non collegate a una voce, quindi non messe da parte: ${free.map(a => esc(a.n)).join(', ')}. Aprile in Obiettivi → Spese annuali e scegli la voce.</div>` : ''}`);
+}
 function openAnnual(id) {
-  const x = annual().find(a => a.id === id) || {id: '', n: '', a: '', mm: +curYM().slice(5)};
+  const x = annual().find(a => a.id === id) || {id: '', n: '', a: '', mm: +curYM().slice(5), k: '', sv: ''};
   const w = openSheet(`<h3 class="sh-title">${x.id ? 'Spesa annuale' : 'Nuova spesa annuale'}</h3><p class="sh-sub">Una spesa che arriva una volta l’anno.</p>
     <label class="fld"><span>Cos’è</span><input id="an-n" maxlength="40" placeholder="es. Assicurazione auto" value="${esc(x.n)}"></label>
     <div class="row2"><label class="fld"><span>Quanto</span><div class="amtin"><input id="an-a" inputmode="decimal" value="${x.a ? String(x.a).replace('.', ',') : ''}" placeholder="0,00"><b>${esc(curSym())}</b></div></label>
     <label class="fld"><span>Quando</span><select id="an-m">${MONTHS.map((n, i) => `<option value="${i + 1}" ${i + 1 === +x.mm ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+    <label class="fld"><span>Voce e sottovoce</span><select id="an-k"><option value="">Nessuna: solo promemoria</option>${budgets().filter(b => !b.auto && !isShareK(b.k)).map(b => `<option value="${esc(b.k)}" ${b.k === x.k ? 'selected' : ''}>${esc(b.e)} ${esc(b.n)}</option>`).join('')}</select></label>
+    <p class="muted" style="font-size:12.5px;margin:-4px 2px 10px">Con una voce scelta l’app la mette tra le sottovoci 📆 e ogni mese mette da parte quanto serve per la scadenza.</p>
     <button class="btn primary" data-an="save">Salva</button>${x.id ? '<button class="btn danger" data-an="del">Elimina</button>' : ''}`);
   w.addEventListener('click', async e => {
     const b = e.target.closest('[data-an]'); if (!b) return; const c = clone(cfg()); c.annual = Array.isArray(c.annual) ? c.annual : [];
     if (b.dataset.an === 'del') { if (!(await confirmSheet('Eliminare la spesa annuale?', esc(x.n), 'Elimina', true))) return; c.annual = c.annual.filter(a => a.id !== x.id); }
     else { const n = $('#an-n', w).value.trim(), a = parseAmt($('#an-a', w).value), mm = +$('#an-m', w).value; if (!n || !(a > 0)) { toast('Scrivi nome e importo'); return; }
-      const it = {id: x.id || newId(), n, a: r2(a), mm}; c.annual = c.annual.filter(z => z.id !== it.id).concat(it); }
+      const k = $('#an-k', w).value, bb = c.budgets.find(z => z.k === k); let sv = '';
+      if (bb) { const base = n.replace(new RegExp('\\s*·\\s*' + bb.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'), ''); const ex0 = (bb.subs || []).find(z => z.id === x.sv && x.k === k) || (bb.subs || []).find(z => norm(z.n) === norm(base)) || (bb.subs || []).find(z => norm(base).includes(norm(z.n))); if (ex0) sv = ex0.id; else { sv = subSlug(base); while ((bb.subs || []).some(z => z.id === sv)) sv += '-2'; bb.subs = (bb.subs || []).concat({id: sv, n: base, kw: []}); } }
+      const it = {id: x.id || newId(), n, a: r2(a), mm, k: bb ? k : '', sv}; c.annual = c.annual.filter(z => z.id !== it.id && !(bb && z.k === k && z.sv === sv)).concat(it); if (bb && !c.annStart) c.annStart = curYM(); }
     if (await saveConfig(c) !== false) { closeSheet(w); toast('Salvato ✓'); render(); }
   });
 }
