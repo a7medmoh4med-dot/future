@@ -147,7 +147,7 @@ input,select,textarea{font-family:inherit}
 /* tx list */
 .toolbar{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
 .toolbar::-webkit-scrollbar{display:none}
-[data-act="tx-sv"],[data-act="edit-tx"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .chip{flex:none;border:1px solid var(--stroke2);background:rgba(255,255,255,.05);color:var(--muted);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:650}
 .chip.on{background:#fff;color:#000;border-color:#fff}
 .search{width:100%;border:1px solid var(--stroke2);background:rgba(255,255,255,.05);color:var(--text);border-radius:16px;padding:12px 14px;font-size:16px;margin-bottom:12px;outline:none}
@@ -8415,6 +8415,21 @@ boot();
 })();
 </script>
 <script>
+/* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
+const APP_VER = 'future-v62';
+let verChk = 0;
+async function checkUpdate() {
+  if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
+  try {
+    const t = await (await fetch('sw.js?c=' + Date.now(), {cache: 'no-store'})).text(), m = t.match(/VERSION\s*=\s*'([^']+)'/);
+    if (!m || m[1] === APP_VER) return;
+    const go = () => { try { navigator.serviceWorker && navigator.serviceWorker.getRegistration().then(r => r && r.update()); } catch (e) {} location.reload(); };
+    if (!document.querySelector('.wrap')) { go(); return; }
+    if (!document.getElementById('upd-bar')) { const b = document.createElement('button'); b.id = 'upd-bar'; b.className = 'btn primary'; b.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:9999;width:auto'; b.textContent = '⬆️ Nuova versione di Future: tocca per aggiornare'; b.onclick = go; document.body.appendChild(b); }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+window.addEventListener('load', () => setTimeout(checkUpdate, 3000));
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
