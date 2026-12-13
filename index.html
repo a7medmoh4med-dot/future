@@ -147,6 +147,7 @@ input,select,textarea{font-family:inherit}
 /* tx list */
 .toolbar{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:none}
 .toolbar::-webkit-scrollbar{display:none}
+[data-act="tx-sv"],[data-act="edit-tx"]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .chip{flex:none;border:1px solid var(--stroke2);background:rgba(255,255,255,.05);color:var(--muted);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:650}
 .chip.on{background:#fff;color:#000;border-color:#fff}
 .search{width:100%;border:1px solid var(--stroke2);background:rgba(255,255,255,.05);color:var(--text);border-radius:16px;padding:12px 14px;font-size:16px;margin-bottom:12px;outline:none}
@@ -2797,13 +2798,38 @@ function refreshSv(w, keepManual) {
   if (!(keepManual && w._svManual && subOf(t.cat, t.sv))) { t.sv = guessSv(t.cat, t.note); w._svManual = false; }
   const box = $('#tx-sv', w); if (box) box.innerHTML = svChipsHTML(w);
 }
-function askName(title, sub, ph) {
+function askName(title, sub, ph, val, okLab) {
   return new Promise(res => {
-    const w = openSheet(`<h3 class="sh-title">${title}</h3>${sub ? `<p class="sh-sub">${sub}</p>` : ''}<label class="fld"><input id="an-x" maxlength="30" placeholder="${esc(ph || '')}" autocomplete="off"></label><button class="btn primary" data-ok="1">Aggiungi</button>`);
+    const w = openSheet(`<h3 class="sh-title">${title}</h3>${sub ? `<p class="sh-sub">${sub}</p>` : ''}<label class="fld"><input id="an-x" maxlength="30" placeholder="${esc(ph || '')}" value="${esc(val || '')}" autocomplete="off"></label><button class="btn primary" data-ok="1">${okLab || 'Aggiungi'}</button>`);
     let done = false; const fin = v => { if (done) return; done = true; res(v); };
     w.addEventListener('click', e => { if (e.target.closest('[data-ok]')) { const v = $('#an-x', w).value.trim(); if (!v) { toast('Scrivi un nome'); return; } fin(v); closeSheet(w); } });
     const mo = new MutationObserver(() => { if (!document.body.contains(w)) { mo.disconnect(); fin(''); } }); mo.observe(document.body, {childList: true, subtree: true});
     setTimeout(() => { const i = $('#an-x', w); if (i) i.focus(); }, 250);
+  });
+}
+function openSvMenu(el) {
+  const tw = el.closest('.wrap'), k = tw && tw._t ? tw._t.cat : '', id = el.dataset.v, x = subOf(k, id), b0 = bud(k); if (!x || !b0) return;
+  const n = TX().filter(t => t.cat === k && t.sv === id).length, an = annOf(k, id);
+  const m = openSheet(`<h3 class="sh-title">${an ? '📆 ' : ''}${esc(x.n)}</h3><p class="sh-sub">Sottovoce di ${esc(b0.e)} ${esc(b0.n)} · ${n === 1 ? '1 movimento' : n + ' movimenti'}${an ? ` · spesa annuale di ${eur(an.a)} a ${MONTHS[an.mm - 1].toLowerCase()}` : ''}</p>
+    <div class="card tight" style="margin:0"><div class="setrow" data-svm="ren"><span>✏️ Rinomina</span><span class="m">›</span></div><div class="setrow" data-svm="ann"><span>📆 ${an ? 'Modifica spesa annuale' : 'Rendila spesa annuale'}</span><span class="m">›</span></div><div class="setrow" data-svm="all"><span>⚙️ Tutte le sottovoci di ${esc(b0.n)}</span><span class="m">›</span></div><div class="setrow" data-svm="del"><span class="r">🗑️ Elimina</span><span class="m">›</span></div></div>`);
+  m.addEventListener('click', async e => {
+    const r = e.target.closest('[data-svm]'); if (!r) return; const a = r.dataset.svm;
+    if (a === 'all' || a === 'ann') { closeSheet(m); openSubVoci(k); return; }
+    if (a === 'ren') {
+      closeSheet(m); const nn = await askName(`Rinomina «${esc(x.n)}»`, 'Il nuovo nome vale ovunque, anche nei movimenti già registrati.', '', x.n, 'Salva'); if (!nn || nn === x.n) return;
+      if (subsOf(k).some(z => z.id !== id && norm(z.n) === norm(nn))) { toast(`C’è già «${nn}» in ${b0.n}`); return; }
+      const c = clone(cfg()), bb = c.budgets.find(z => z.k === k), s0 = bb.subs.find(z => z.id === id); s0.n = nn;
+      for (const z of c.annual || []) if (z.k === k && z.sv === id) z.n = `${nn} · ${bb.n}`;
+      if (await saveConfig(c) === false) return; toast('Rinominata ✓'); refreshSv(tw, true); return;
+    }
+    if (a === 'del') {
+      if (!(await confirmSheet(`Eliminare «${esc(x.n)}»?`, (n ? `${n === 1 ? 'Il movimento resterà' : `I ${n} movimenti resteranno`} in ${esc(b0.n)}, senza sottovoce.` : 'Non è usata da nessun movimento.') + (an ? ' Smetterà anche di mettere da parte i soldi per questa spesa annuale.' : ''), 'Elimina', true))) return;
+      const c = clone(cfg()), bb = c.budgets.find(z => z.k === k); bb.subs = bb.subs.filter(z => z.id !== id); c.annual = (c.annual || []).filter(z => !(z.k === k && z.sv === id));
+      const gone = TX().filter(t => t.cat === k && t.sv === id);
+      if (await saveConfig(c) === false) return;
+      for (const t of gone) await put('tx', t.id, Object.assign(stripId(t), {sv: ''}));
+      if (tw._t.sv === id) tw._t.sv = ''; closeSheet(m); toast('Eliminata ✓'); refreshSv(tw, true);
+    }
   });
 }
 async function addSub(k, n) {
@@ -5025,19 +5051,21 @@ document.addEventListener('click', e => {
 });
 // tieni premuto un movimento (sul PC tasto destro): menu delle azioni
 let lpT = 0, lpX = 0, lpY = 0, lpAt = 0;
+// tieni premuto una sottovoce mentre registri: rinomina, annuale, elimina
+const lpOpen = el => el.dataset.act === 'tx-sv' ? openSvMenu(el) : openTxMenu(el.dataset.id);
 document.addEventListener('touchstart', e => {
-  const el = e.target.closest('[data-act="edit-tx"]'); if (!el || e.target.closest('button') || e.touches.length > 1) return;
+  const el = e.target.closest('[data-act="edit-tx"],[data-act="tx-sv"]'); if (!el || (el.dataset.act === 'edit-tx' && e.target.closest('button')) || e.touches.length > 1) return;
   lpX = e.touches[0].clientX; lpY = e.touches[0].clientY; clearTimeout(lpT);
-  lpT = setTimeout(() => { lpT = 0; lpAt = Date.now(); buzz(12); openTxMenu(el.dataset.id); }, 480);
+  lpT = setTimeout(() => { lpT = 0; lpAt = Date.now(); buzz(12); lpOpen(el); }, 480);
 }, {passive: true});
 document.addEventListener('touchmove', e => { if (!lpT) return; const p = e.touches[0]; if (Math.abs(p.clientX - lpX) > 10 || Math.abs(p.clientY - lpY) > 10) { clearTimeout(lpT); lpT = 0; } }, {passive: true});
 document.addEventListener('touchend', () => { clearTimeout(lpT); lpT = 0; }, {passive: true});
 document.addEventListener('touchcancel', () => { clearTimeout(lpT); lpT = 0; }, {passive: true});
 document.addEventListener('click', e => { if (Date.now() - lpAt < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener('contextmenu', e => {
-  const el = e.target.closest('[data-act="edit-tx"]'); if (!el) return;
+  const el = e.target.closest('[data-act="edit-tx"],[data-act="tx-sv"]'); if (!el) return;
   e.preventDefault(); if (Date.now() - lpAt < 1000) return;
-  clearTimeout(lpT); lpT = 0; lpAt = Date.now(); openTxMenu(el.dataset.id);
+  clearTimeout(lpT); lpT = 0; lpAt = Date.now(); lpOpen(el);
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'sim-pid') { const w = e.target.closest('.wrap'); if (w && w._s) simUpdate(w); }
