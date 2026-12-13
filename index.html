@@ -1670,6 +1670,7 @@ async function dbErr(e, retry) {
 }
 async function put(coll, id, doc) {
   if (!canWriteNow()) return false;
+  if (coll === 'tx' && doc && doc.kind === 'out' && !doc.sv && !doc.xb && bud(doc.cat) && subsOf(doc.cat).length) { const g = guessSv(doc.cat, doc.note); if (g) doc = Object.assign({}, doc, {sv: g}); }
   if (coll === 'tx' && TXCALC && doc && !doc.ex && Math.abs(Math.abs(+doc.a || 0) - TXCALC.a) < 0.005) doc = Object.assign({}, doc, {ex: TXCALC.ex});
   if (S.preview) { upsertMem(S.demo, coll, id, doc); render(); return true; }
   if (B.kind === 'db') {
@@ -1998,7 +1999,7 @@ function svBreakHTML(k, ym) {
   const mon = out.filter(t => t.d.slice(0, 7) === ym), yr = out.filter(t => t.d.slice(0, 4) === y && t.d.slice(0, 7) <= ym);
   const sum = (A, id) => r2(A.filter(t => (subOf(k, t.sv) ? t.sv : '') === id).reduce((a, t) => a + t.a, 0));
   const rows = L.map(x => ({x, m: sum(mon, x.id), y: sum(yr, x.id)})).filter(r => r.m > 0.005 || r.y > 0.005).sort((p, q) => q.m - p.m || q.y - p.y);
-  const none = {m: sum(mon, ''), y: sum(yr, '')}, unc = out.filter(t => !subOf(k, t.sv) && t.d.slice(0, 7) >= addMonths(ym, -11)).length;
+  const none = {m: sum(mon, ''), y: sum(yr, '')}, unc = svTodo(k).length;
   const R = (n, m, yy) => `<div class="ci-r"><div><div class="ell">${n}</div><small class="m ell">${eur(yy)} nel ${y}</small></div><b class="num" style="white-space:nowrap">${eur(m)}</b></div>`;
   return `<div class="h-label" style="margin:6px 4px 6px">Per sottovoce · ${MONTHS[+ym.slice(5) - 1].toLowerCase()}</div><div class="card tight ci">${rows.length || none.y > 0.005 ? rows.map(r => R(`${annOf(k, r.x.id) ? '📆 ' : ''}${esc(r.x.n)}`, r.m, r.y)).join('') + (none.m > 0.005 || none.y > 0.005 ? R('<span class="m">Senza sottovoce</span>', none.m, none.y) : '') : '<p class="muted" style="font-size:13px;padding:6px 4px">Ancora nessuna spesa con sottovoce.</p>'}</div>
     <div class="toolbar" style="flex-wrap:wrap;margin:0 0 10px">${unc ? `<button class="chip" data-act="sv-classify" data-k="${esc(k)}" type="button">🏷️ Classifica ${unc} ${unc === 1 ? 'spesa' : 'spese'} senza sottovoce</button>` : ''}<button class="chip" data-act="subs-edit" data-k="${esc(k)}" type="button">⚙️ Gestisci sottovoci</button></div>`;
@@ -2034,15 +2035,24 @@ function openSubVoci(k) {
     }
   });
 }
+/* spese senza sottovoce (tutte le voci, tutto lo storico): restano in Home finché non le classifichi */
+const svTodo = k => TX().filter(t => t.kind === 'out' && !t.plan && !t.skip && !t.xb && (!k || t.cat === k) && bud(t.cat) && !bud(t.cat).auto && !subOf(t.cat, t.sv)).sort((a, b) => b.d < a.d ? -1 : 1);
 /* classifica le spese senza sottovoce: l'app propone, tu confermi */
 function openSvClassify(k) {
-  const b0 = bud(k), from = addMonths(S.ym, -11), L = TX().filter(t => t.kind === 'out' && t.cat === k && !t.plan && !t.skip && !subOf(k, t.sv) && t.d.slice(0, 7) >= from).sort((a, b) => b.d < a.d ? -1 : 1);
+  const L = svTodo(k);
   if (!L.length) { toast('Tutte le spese hanno la sottovoce ✓'); return; }
-  const opts = sel => `<option value="">— nessuna —</option>` + subsOf(k).map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.n)}</option>`).join('');
-  const w = openSheet(`<h3 class="sh-title">🏷️ Classifica · ${esc(b0.n)}</h3><p class="sh-sub">${L.length === 1 ? '1 spesa' : L.length + ' spese'} degli ultimi 12 mesi senza sottovoce. Dove l’app riconosce la descrizione la sottovoce è già scelta: controlla e salva.</p>
-    <div class="card tight" style="margin:0">${L.map((t, i) => `<div class="setrow" style="cursor:default;gap:10px"><span style="min-width:0;flex:1"><span class="ell" style="display:block">${esc(t.note || catName(t))}</span><small>${dm(t.d)} · ${eur(t.a)}</small></span><select data-ci="${i}" style="max-width:48%">${opts(guessSv(k, t.note))}</select></div>`).join('')}</div>
+  const opts = t => { const sel = guessSv(t.cat, t.note); return `<option value="">— scegli —</option>` + subsOf(t.cat).map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.n)}</option>`).join('') + '<option value="__new">＋ Nuova sottovoce…</option>'; };
+  const ks = [...new Set(L.map(t => t.cat))];
+  const w = openSheet(`<h3 class="sh-title">🏷️ Spese senza sottovoce</h3><p class="sh-sub">${L.length === 1 ? '1 spesa' : L.length + ' spese'}${k ? ' in ' + esc(bud(k).n) : ''}. Dove l’app riconosce la descrizione la sottovoce è già scelta: controlla e salva. Quelle che lasci senza restano in Home.</p>
+    ${ks.map(c => `<div class="h-label" style="margin:10px 4px 6px">${esc(bud(c).e)} ${esc(bud(c).n)}</div><div class="card tight" style="margin:0">${L.map((t, i) => t.cat !== c ? '' : `<div class="setrow" style="cursor:default;gap:10px"><span style="min-width:0;flex:1"><span class="ell" style="display:block">${esc(t.note || catName(t))}</span><small>${dm(t.d)} · ${eur(t.a)}</small></span><select data-ci="${i}" style="max-width:48%">${opts(t)}</select></div>`).join('')}</div>`).join('')}
     <button class="btn primary" data-act="sv-classify-save" style="margin-top:12px">Salva</button>`);
   w._L = L;
+  w.addEventListener('change', async e => {
+    const sl = e.target.closest('[data-ci]'); if (!sl || sl.value !== '__new') return; const t = L[+sl.dataset.ci];
+    const n = await askName(`Nuova sottovoce in ${esc(bud(t.cat).n)}`, `Per «${esc(t.note || catName(t))}».`, ''); if (!n) { sl.value = ''; return; }
+    const id = await addSub(t.cat, n); if (!id) { sl.value = ''; return; }
+    $$('[data-ci]', w).forEach(x => { const tt = L[+x.dataset.ci]; if (tt.cat === t.cat) { const v = x === sl ? id : x.value; x.innerHTML = opts(tt); x.value = v === '__new' ? '' : v; } });
+  });
 }
 function openCatInfo(k) {
   const ym = S.ym, h = catInfoHTML(k, ym); if (!h) return;
@@ -2220,6 +2230,7 @@ function todoHTML() {
     add(keyOf(t.d), inn ? '💶' : '📌', l ? '#FF6B5E' : '#5AA9FF', `${inn ? 'Entrata prevista' : 'Spesa prevista'}: ${esc(t.note || catName(t))}`, `${l ? `<span class="r">era il ${dm(t.d)}</span>` : `il ${dm(t.d)}`} · ${eur(t.a)} · ${esc(catName(t))}`,
       `<button class="btn sm primary" data-act="plan-done" data-id="${t.id}">${inn ? 'Arrivata' : 'Fatta'}</button><button class="btn sm ghost" data-act="plan-del" data-id="${t.id}" aria-label="Annulla">✕</button>`, `data-act="edit-tx" data-id="${t.id}" style="cursor:pointer"`);
   }
+  { const U = svTodo(); if (U.length) add(65, '🏷️', '#B57CFF', `${U.length === 1 ? '1 spesa' : U.length + ' spese'} senza sottovoce`, U.slice(0, 3).map(t => esc(t.note || catName(t))).join(' · ') + (U.length > 3 ? ' …' : ''), `<button class="btn sm primary" data-act="sv-classify">Classifica</button>`); }
   for (const t of TX().filter(t => t.kind === 'in' && t.todo)) add(60, '💸', '#2EE59D', esc(t.note || t.cat), `${eur(t.a)} da destinare · ancora sul ${esc(t.acc)}`, `<button class="btn sm primary" data-act="extra-dest" data-id="${t.id}">Destina</button>`);
   const ov = catStats(ym).filter(b => !b.auto && b.left < -0.005);
   const cseen = ((S.real.state || {}).cushSeen) || {}, mtot = monthShort().tot, bannerOn = mtot > 0.5 && !(cseen.ym === ym && cseen.a >= mtot - 0.5);
@@ -4724,7 +4735,7 @@ const ACT = {
   'subs-edit': el => openSubVoci(el.dataset.k),
   'subs-pick': () => { const L = budgets().filter(b => !b.auto && !isShareK(b.k)); const w = openSheet(`<h3 class="sh-title">🏷️ Sottovoci</h3><p class="sh-sub">Scegli la voce di cui vuoi gestire le sottovoci.</p><div class="card tight" style="margin:0">${L.map(b => `<div class="setrow" data-act="subs-edit" data-k="${esc(b.k)}"><span>${esc(b.e)} ${esc(b.n)}<br><small>${subsOf(b.k).length ? esc(subsOf(b.k).map(x => x.n).join(' · ')) : 'nessuna sottovoce'}</small></span><span class="m">›</span></div>`).join('')}</div>`); },
   'sv-classify': el => openSvClassify(el.dataset.k),
-  'sv-classify-save': async el => { const w = el.closest('.wrap'); let n = 0; for (const s of $$('[data-ci]', w)) { const t = w._L[+s.dataset.ci]; if (t && s.value && s.value !== t.sv) { await put('tx', t.id, Object.assign(stripId(t), {sv: s.value})); n++; } } closeSheet(w); toast(n ? `${n} spese classificate ✓` : 'Niente da cambiare'); render(); },
+  'sv-classify-save': async el => { const w = el.closest('.wrap'); let n = 0; for (const s of $$('[data-ci]', w)) { const t = w._L[+s.dataset.ci]; if (t && s.value && s.value !== '__new' && s.value !== t.sv) { await put('tx', t.id, Object.assign(stripId(t), {sv: s.value})); n++; } } closeSheet(w); toast(n ? (n === 1 ? '1 spesa classificata ✓' : `${n} spese classificate ✓`) : 'Niente da cambiare'); render(); },
   'annual-info': () => openAnnualInfo(),
   'bil-voci': () => { const e = $('.bil-voci'); if (e) e.scrollIntoView({behavior: 'smooth', block: 'start'}); },
   'share-adv': async el => {
@@ -8416,7 +8427,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v62';
+const APP_VER = 'future-v63';
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
