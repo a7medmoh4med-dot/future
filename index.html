@@ -6744,8 +6744,8 @@ async function gsPaperText(file) {
 // righe di uno scontrino stampato: «NOME 4,67 10,00» (prezzo e % IVA), «3 X 1,00 3,00» (quantità), «0,456 kg x 9,90», «SCONTO -1,00», «TOTALE».
 // Funziona anche quando il testo arriva a colonne (prima tutti i nomi, poi tutti i prezzi), come succede copiando dall'iPhone.
 function gsParsePaper(text, storeN, merged) {
-  const IVA = [4, 5, 10, 22], AMT = /-?\d{1,4}\s?[.,]\s?\d{2}(?![\d])/g;
-  const num = x => parseAmt(String(x).replace(/[oO]/g, '0').replace(/\s/g, '').replace('.', ','));
+  const IVA = [4, 5, 10, 22], AMT = /-?\b\d{1,4}(?:\s?[.,]\s?|\s)\d{2}(?!\d|[.,]\d)/g;
+  const num = x => { const m = String(x).replace(/[oO]/g, '0').match(/(-?\d+)\D*(\d{2})$/); return m ? +(m[1] + '.' + m[2]) : 0; };
   const isIva = v => IVA.some(x => Math.abs(x - v) < 0.001);
   const L = String(text || '').split(/\n+/).map(x => x.replace(/[|“”"'`_~=;—–€]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
   let i0 = L.findIndex(x => /descrizion|%\s*iva\b/i.test(x)); if (i0 < 0) i0 = L.findIndex(x => /documento commerciale|vendita o prestazione/i.test(x));
@@ -6757,7 +6757,7 @@ function gsParsePaper(text, storeN, merged) {
     const l = L[k];
     if (/otale|complessiv/i.test(l)) { const m = l.match(AMT); if (m) total = Math.max(...m.map(num)); else { const n2 = (L[k + 1] || '').match(AMT); if (n2) total = num(n2[0]); } break; }
     if (/da pagare|pagamento|contant|resto|cu.? iva|importo pagato|subtotale/i.test(l)) break;
-    if (/^(descrizion|prezzo|%?\s*iva)\b/i.test(l)) continue;
+    if (/^(descrizion|prezzo|%?\s*iva)\b|scrizion|vendita o|prestazion|documento|commerciale/i.test(l)) continue;
     body.push(l);
   }
   if (!total) { const tl = L.find(x => /otale|complessiv/i.test(x)); if (tl) { const m = tl.match(AMT); if (m) total = Math.max(...m.map(num)); } }
@@ -6777,7 +6777,7 @@ function gsParsePaper(text, storeN, merged) {
     if (fa >= 3) {
       const names = body.slice(0, fa).filter((l, k) => rows[k].t === 'q' || (rows[k].t === 'n' && !rows[k].amts.length)), pl = body.slice(fa).filter((l, k) => rows[fa + k].t === 'a');
       if (names.length >= 3 && pl.length >= 3 && names.length === body.slice(0, fa).length) {
-        const mergedTxt = names.map((n, k) => n + (pl[k] ? ' ' + pl[k] : '')).join('\n') + (total ? `\nTOTALE ${String(total).replace('.', ',')}` : '');
+        const mergedTxt = names.map((n, k) => n + (pl[k] ? ' ' + pl[k] : '')).join('\n') + (total ? `\nTOTALE ${total.toFixed(2).replace('.', ',')}` : '');
         const r2x = gsParsePaper('DESCRIZIONE\n' + mergedTxt, storeN, 1); if (date && !r2x.date) r2x.date = date; return r2x;
       }
     }
@@ -6840,10 +6840,13 @@ function openGsQr(sid) {
   return openSheet(`<h3 class="sh-title">🧾 Scontrino</h3><p class="sh-sub">Leggo lo scontrino di ${esc(s.n)}: dal QR dello scontrino digitale oppure dalla foto dello scontrino di carta. Aggiorno i prezzi dei prodotti e chiudo la spesa.</p>
     <button class="btn primary" data-act="gs-qr-scan" data-id="${esc(s.id)}">📷 Fotografa il QR dello scontrino</button>
     <div class="h-label" style="margin:16px 4px 6px">Scontrino di carta (senza QR)</div>
-    <div class="card tight" style="cursor:default;padding:12px 14px"><b>Il modo più preciso: il testo letto dall'iPhone</b><p class="ss" style="margin:4px 0 8px">Fotografa lo scontrino con la Fotocamera, apri la foto, tocca l'icona del testo (in basso a destra) → <b>Copia tutto</b>, poi incolla qui.</p>
-      <textarea id="gq-t" rows="3" placeholder="Incolla qui il testo dello scontrino" style="width:100%;resize:vertical"></textarea>
-      <button class="btn primary" data-act="gs-paper-paste" data-id="${esc(s.id)}" style="margin-top:8px">Leggi il testo incollato</button></div>
-    <button class="btn" data-act="gs-paper-scan" data-id="${esc(s.id)}">🧾 Oppure fotografa lo scontrino qui (lettura più lenta e meno precisa)</button>
+    <div class="card tight" style="cursor:default;padding:12px 14px">
+      <ol class="ss" style="margin:0 0 10px 18px;padding:0;line-height:1.5"><li>Fotografa lo scontrino con la <b>Fotocamera</b> dell'iPhone (steso, tutto dentro)</li><li>Apri la foto, tocca l'icona del testo in basso a destra → <b>Copia tutto</b></li><li>Torna qui e tocca «Incolla lo scontrino copiato»</li></ol>
+      <button class="btn primary" data-act="gs-paper-clip" data-id="${esc(s.id)}">📋 Incolla lo scontrino copiato</button>
+      <details style="margin-top:8px"><summary class="ss" style="cursor:pointer">Se il pulsante non incolla: incolla qui a mano</summary>
+        <textarea id="gq-t" rows="3" placeholder="Tieni premuto qui → Incolla" style="width:100%;resize:vertical;margin-top:6px"></textarea>
+        <button class="btn" data-act="gs-paper-paste" data-id="${esc(s.id)}" style="margin-top:8px">Leggi il testo incollato</button></details></div>
+    <button class="btn ghost" data-act="gs-paper-scan" data-id="${esc(s.id)}" style="margin-top:6px">Lettore interno dell'app (solo se non hai l'iPhone: sbaglia spesso)</button>
     <label class="fld" style="margin-top:12px"><span>Oppure incolla il link del QR</span><input id="gq-u" placeholder="https://…" autocomplete="off" inputmode="url"></label>
     <button class="btn" data-act="gs-qr-paste" data-id="${esc(s.id)}">Leggi lo scontrino</button>
     ${s.qr && s.qr.u ? `<button class="btn ghost" data-act="gs-qr-last" data-id="${esc(s.id)}">Rileggi l’ultimo scontrino (${dm(s.qr.d || today())})</button>` : ''}`);
@@ -6854,7 +6857,7 @@ async function gsQr(sid) {
   toast('Leggo il QR dello scontrino…');
   let codes = []; try { codes = await gsReadCodes(f, 'qr'); } catch (e) {}
   const u = (codes.find(c => /^https?:\/\//i.test(c.text)) || {}).text;
-  if (!u) { toast('Nessun QR nella foto: leggo lo scontrino di carta'); return gsPaper(sid, f); }
+  if (!u) { toast('In questa foto non c\u2019è un QR: per lo scontrino di carta usa «Incolla lo scontrino copiato»'); return; }
   return gsReceipt(sid, u);
 }
 async function gsReceipt(sid, u) {
@@ -6885,7 +6888,9 @@ function gsMatchScore(line, i) {
 const gsPretty = n => { const t = String(n || '').toLowerCase().replace(/\s+/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 function openGsReceipt(sid, r, u) {
   const s = gsStore(sid), items = gsItems(sid);
-  const map = r.items.map(line => { let best = null, bs = 0; for (const i of items) { const v = gsMatchScore(line, i); if (v > bs) { bs = v; best = i; } } return bs >= (r.paper ? 0.75 : 0.5) ? best.id : 'new'; }); // dalla foto i prezzi uguali per caso sono tanti: serve anche il nome
+  const map = r.items.map(line => { let best = null, bs = 0; for (const i of items) { const v = gsMatchScore(line, i); if (v > bs) { bs = v; best = i; } } return bs >= (r.paper ? 0.75 : 0.5) ? best.id : 'new'; });
+  // righe senza prezzo quando il resto torna già con il totale (es. «6 DOMINOS», punti fedeltà): non si salvano
+  if (r.paper && r.totRead && Math.abs(r.total - r.sum) < 0.015) r.items.forEach((l, k) => { if (!l.net) map[k] = 'skip'; }); // dalla foto i prezzi uguali per caso sono tanti: serve anche il nome
   const bp = (r.pay || []).filter(x => /ticket|buon|pasto|edenred|satispay|day|pellegrini|sodexo|up\b/i.test(x.n)), card = (r.pay || []).filter(x => !bp.includes(x));
   const bpTot = r2(bp.reduce((a, x) => a + x.a, 0)), cardTot = r2(card.reduce((a, x) => a + x.a, 0)), cartN = items.filter(i => i.st === 2).length;
   const opts = (k, cur) => `<option value="new" ${cur === 'new' ? 'selected' : ''}>＋ Nuovo: ${esc(gsPretty(r.items[k].n))}</option>${items.slice().sort((a, b) => a.n.localeCompare(b.n)).map(i => `<option value="${esc(i.id)}" ${cur === i.id ? 'selected' : ''}>${esc(i.n)}${i.st === 2 ? ' 🛒' : ''}</option>`).join('')}<option value="skip" ${cur === 'skip' ? 'selected' : ''}>Non salvare questa riga</option>`;
@@ -6910,7 +6915,7 @@ function openGsReceipt(sid, r, u) {
     if (p) { const k = +p.dataset.grp, l = r.items[k], v = parseAmt(p.value); l.net = v > 0 ? r2(v) : 0; l.chk = l.net ? 0 : 1; if (l.u === 'kg') l.ppk = l.q ? r2((l.net + (l.sc || 0)) / l.q) : l.ppk; else l.p = r2((l.net + (l.sc || 0)) / (l.q || 1)); p.style.borderColor = l.net ? '' : 'var(--r,#ff6b6b)'; }
     if (n || p) sum();
   });
-  const sum = () => { const m = w._gr.map, upd = new Set(m.filter(x => x !== 'new' && x !== 'skip')).size, nw = m.filter(x => x === 'new').length, sk = m.filter(x => x === 'skip').length; const tot = r2(r.items.reduce((a, l, k) => a + (m[k] === 'skip' ? 0 : l.net), 0)), dif = r.total ? r2(r.total - r2(r.items.reduce((a, l) => a + l.net, 0))) : 0, miss = r.items.filter(l => !l.net).length; $('#gr-chk', w).innerHTML = r.paper ? (miss ? `<span class="a">⚠️ ${miss} ${miss === 1 ? 'riga senza prezzo' : 'righe senza prezzo'}: scrivilo nel riquadro rosso</span>` : !r.totRead ? `<span class="a">Totale dello scontrino non letto: le righe fanno ${eur(r2(r.items.reduce((a, l) => a + l.net, 0)))}, confrontalo con il totale stampato</span>` : Math.abs(dif) < 0.015 ? `<span class="g">✓ Le righe fanno ${eur(r.total)}: tornano con il totale dello scontrino</span>` : `<span class="a">⚠️ Le righe fanno ${eur(r2(r.total - dif))}, il totale letto è ${eur(r.total)}: differenza ${eur(Math.abs(dif))}. Controlla i prezzi</span>`) : ''; void tot; $('#gr-sum', w).textContent = `${upd} prodotti aggiornati · ${nw} nuovi${sk ? ` · ${sk} non salvate` : ''}`; };
+  const sum = () => { const m = w._gr.map, upd = new Set(m.filter(x => x !== 'new' && x !== 'skip')).size, nw = m.filter(x => x === 'new').length, sk = m.filter(x => x === 'skip').length; const tot = r2(r.items.reduce((a, l, k) => a + (m[k] === 'skip' ? 0 : l.net), 0)), dif = r.total ? r2(r.total - r2(r.items.reduce((a, l) => a + l.net, 0))) : 0, miss = r.items.filter((l, k) => !l.net && m[k] !== 'skip').length; $('#gr-chk', w).innerHTML = r.paper ? (miss ? `<span class="a">⚠️ ${miss} ${miss === 1 ? 'riga senza prezzo' : 'righe senza prezzo'}: scrivilo nel riquadro rosso</span>` : !r.totRead ? `<span class="a">Totale dello scontrino non letto: le righe fanno ${eur(r2(r.items.reduce((a, l) => a + l.net, 0)))}, confrontalo con il totale stampato</span>` : Math.abs(dif) < 0.015 ? `<span class="g">✓ Le righe fanno ${eur(r.total)}: tornano con il totale dello scontrino</span>` : `<span class="a">⚠️ Le righe fanno ${eur(r2(r.total - dif))}, il totale letto è ${eur(r.total)}: differenza ${eur(Math.abs(dif))}. Controlla i prezzi</span>`) : ''; void tot; $('#gr-sum', w).textContent = `${upd} prodotti aggiornati · ${nw} nuovi${sk ? ` · ${sk} non salvate` : ''}`; };
   w.addEventListener('change', e => { const sel = e.target.closest('[data-grk]'); if (sel) { w._gr.map[+sel.dataset.grk] = sel.value; sum(); } });
   sum();
   return w;
@@ -7204,6 +7209,7 @@ Object.assign(ACT, {
   'gs-qr-last': el => { const s = gsStore(el.dataset.id); if (s && s.qr) gsReceipt(s.id, s.qr.u); },
   'gs-rc-apply': el => gsReceiptApply(el.closest('.wrap')),
   'gs-paper-scan': el => gsPaper(el.dataset.id),
+  'gs-paper-clip': async el => { const sid = el.dataset.id; let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {} if (!t || !t.trim()) { const d = el.closest('.wrap').querySelector('details'); if (d) d.open = true; toast('Non riesco a leggere gli appunti: incolla il testo nel riquadro'); return; } gsPaperPaste(sid, t); },
   'gs-paper-paste': el => gsPaperPaste(el.dataset.id, ($('#gq-t', el.closest('.wrap')).value || '')),
   'gs-rc-open': el => { const w = el.closest('.wrap'); if (w && w._gr && /^https?:\/\//i.test(w._gr.u)) window.open(w._gr.u, '_blank', 'noopener'); },
   'gs-rc-pay': el => { const w = el.closest('.wrap'), s = w && w._gr ? gsStore(w._gr.sid) : null; openTx({_new: true, kind: 'out', a: +el.dataset.a, cat: gsCat(s), note: `${s ? s.n : 'Spesa'} · ${el.dataset.n}`, d: (w && w._gr && w._gr.r.date) || today(), acc: mainAcc(), to: 'Fondo casa', xb: false, src: ''}); },
@@ -8634,7 +8640,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v69'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v70'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
