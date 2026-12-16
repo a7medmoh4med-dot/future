@@ -8449,13 +8449,17 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v63';
+const APP_VER = 'future-v65'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
   try {
     const t = await (await fetch('sw.js?c=' + Date.now(), {cache: 'no-store'})).text(), m = t.match(/VERSION\s*=\s*'([^']+)'/);
     if (!m || m[1] === APP_VER) return;
+    // paracadute: mai più di un ricaricamento automatico per la stessa versione (niente giri infiniti)
+    let tried = ''; try { tried = localStorage.getItem('future-upd-tried') || ''; } catch (e) {}
+    if (tried === m[1]) return;
+    try { localStorage.setItem('future-upd-tried', m[1]); } catch (e) {}
     const go = () => { try { navigator.serviceWorker && navigator.serviceWorker.getRegistration().then(r => r && r.update()); } catch (e) {} location.reload(); };
     if (!document.querySelector('.wrap')) { go(); return; }
     if (!document.getElementById('upd-bar')) { const b = document.createElement('button'); b.id = 'upd-bar'; b.className = 'btn primary'; b.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:9999;width:auto'; b.textContent = '⬆️ Nuova versione di Future: tocca per aggiornare'; b.onclick = go; document.body.appendChild(b); }
