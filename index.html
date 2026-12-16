@@ -6762,7 +6762,7 @@ function gsParsePaper(text, storeN, merged) {
   }
   if (!total) { const tl = L.find(x => /otale|complessiv/i.test(x)); if (tl) { const m = tl.match(AMT); if (m) total = Math.max(...m.map(num)); } }
   // 2. tipo di ogni riga
-  const QX = /^[^\d]{0,3}?(\d{1,3}(?:[.,]\d{1,3})?)\s*(kg)?\s*[xX×*]\s*(\d{1,4}\s?[.,]\s?\d{2})/i;
+  const QX = /^[^\d]{0,3}?(\d{1,3}(?:[.,]\d{1,3})?)\s*(kg)?\s*[xX×*¥%χΧ]\s*(\d{1,4}\s?[.,]\s?\d{2})/i; // la X letta male dal telefono (¥, %, …)
   const rows = body.map(l => {
     const amts = (l.match(AMT) || []).map(num), q = l.match(QX);
     if (q) { const kg = !!q[2] || /[.,]\d{3}$/.test(q[1]), qv = kg ? parseFloat(q[1].replace(',', '.')) : parseInt(q[1], 10); return {t: 'q', q: qv, up: num(q[3]), kg, rest: amts.slice(1)}; }
@@ -8677,7 +8677,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v72'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v73'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
