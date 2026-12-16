@@ -994,7 +994,7 @@ function normTx(id, x) {
   x = x || {};
   return {id, kind: ['in', 'out', 'move', 'lend0'].includes(x.kind) ? x.kind : 'out', a: Math.abs(r2(x.a)), cat: String(x.cat || ''), note: String(x.note || ''),
     d: /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : today(), acc: String(x.acc || mainAcc()), to: String(x.to || ''),
-    xb: !!x.xb, src: String(x.src || ''), goal: String(x.goal || ''), over: !!x.over, rec: String(x.rec || ''), skip: !!x.skip, todo: x.todo ? 1 : 0, dest: String(x.dest || ''), grp: String(x.grp || ''), keepAmt: Math.abs(r2(x.keepAmt)), pid: String(x.pid || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due) ? x.due : '', who: String(x.who || ''), plan: x.plan ? 1 : 0, unpaid: x.unpaid ? 1 : 0, rev: x.rev ? 1 : 0, og: String(x.og || ''), lnk: String(x.lnk || ''), par: String(x.par || ''), fin: x.fin ? 1 : 0, ex: isCalc(x.ex) ? String(x.ex).slice(0, 160) : '', qd: /^\d{4}-\d{2}$/.test(x.qd || '') ? x.qd : '', shx: Math.abs(r2(x.shx)), sv: String(x.sv || ''), by: String(x.by || ''), ts: +x.ts || 0};
+    xb: !!x.xb, src: String(x.src || ''), goal: String(x.goal || ''), over: !!x.over, rec: String(x.rec || ''), skip: !!x.skip, todo: x.todo ? 1 : 0, dest: String(x.dest || ''), grp: String(x.grp || ''), keepAmt: Math.abs(r2(x.keepAmt)), pid: String(x.pid || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due) ? x.due : '', who: String(x.who || ''), plan: x.plan ? 1 : 0, unpaid: x.unpaid ? 1 : 0, rev: x.rev ? 1 : 0, og: String(x.og || ''), oc: String(x.oc || ''), onl: x.onl ? 1 : 0, lnk: String(x.lnk || ''), par: String(x.par || ''), fin: x.fin ? 1 : 0, ex: isCalc(x.ex) ? String(x.ex).slice(0, 160) : '', qd: /^\d{4}-\d{2}$/.test(x.qd || '') ? x.qd : '', shx: Math.abs(r2(x.shx)), sv: String(x.sv || ''), by: String(x.by || ''), ts: +x.ts || 0};
 }
 function normShift(id, x) { x = x || {}; return {id, m: String(x.m || ''), from: String(x.from || ''), to: String(x.to || ''), a: Math.abs(r2(x.a)), why: String(x.why || ''), tx: String(x.tx || ''), cv: x.cv ? 1 : 0, who: String(x.who || ''), by: String(x.by || ''), ts: +x.ts || 0}; }
 function normWait(id, x) { x = x || {}; return {id, type: ['next', 'loan', 'extra', 'over', 'goal'].includes(x.type) ? x.type : '48h', desc: String(x.desc || ''), a: Math.abs(r2(x.a)), cat: String(x.cat || 'fuori'), acc: String(x.acc || mainAcc()), need: x.need === 'rinv' ? 'rinv' : 'need', until: +x.until || 0, pid: String(x.pid || ''), due: String(x.due || ''), xb: x.xb ? 1 : 0, gid: String(x.gid || ''),
@@ -2335,7 +2335,7 @@ setInterval(() => { tickWaits(); const d = D(); if (!d) return; const n = d.wait
 function catName(t) {
   if (t.kind === 'in') return t.cat || 'Entrata';
   if (t.kind === 'move') return 'Trasferimento';
-  if (t.cat === 'straord') return 'Spesa straordinaria';
+  if (t.cat === 'straord') return 'Spesa obbligata' + (t.oc && bud(t.oc) ? ' · ' + bud(t.oc).n : '');
   if (t.og) return '🎯 ' + ((goalById(t.og) || {}).n || 'Obiettivo');
   if (t.cat === 'nonreg') return 'Spese non registrate';
   const b = bud(t.cat); return b ? b.n : (t.cat || 'Altro');
@@ -3180,14 +3180,16 @@ function openTx(existing, opts = {}) {
 }
 function drawTx(w) {
   const t = w._t, ex = w._ex;
+  if (t.kind === 'out' && t.cat === 'straord') { t.oblig = true; t.cat = t.oc && bud(t.oc) ? t.oc : ''; }
+  if (t.oblig === undefined) t.oblig = false;
+  if (t.onl === undefined) t.onl = t.kind === 'out' && isOnlineNote(t.note) ? 1 : 0;
   if (t.sv === undefined) t.sv = t.kind === 'out' ? guessSv(t.cat, t.note) : '';
-  if (t.oblig === undefined) t.oblig = t.kind === 'out' && t.cat === 'straord';
   const tred = treddResidual();
   const splitRows = () => `<div class="fld"><span>Parti dell\u2019entrata · totale ${eur(splitSum(w))}</span>${w._split.map((p, i) => `<div class="edrow3" style="grid-template-columns:minmax(0,1fr) 112px 42px"><select class="plain" data-sp="${i}" data-spf="cat">${cfg().incomeCats.map(c => `<option ${c === p.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select><input class="plain" data-sp="${i}" data-spf="a" inputmode="decimal" value="${esc(p.a || '')}" placeholder="0,00"><button class="tg" data-act="sp-del" data-i="${i}" type="button" aria-label="Togli parte">✕</button></div>`).join('')}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><button class="chipbtn" data-act="sp-add" type="button">+ Aggiungi parte</button><button class="chipbtn" data-act="sp-off" type="button">Una sola voce</button></div></div>`;
   const ogL = t.kind === 'out' && !w._rec && !(ex && ex.rec) ? cfg().goals.filter(g => isSpendGoal(g) && (gPhase(g) === 'live' || g.id === t.og)) : [];
   const ogPart = ogL.length ? `<div class="fld"><span>Dove va</span><div class="toolbar" style="flex-wrap:wrap;margin:0">${[['', '📊 Budget del mese']].concat(ogL.map(g => [g.id, `🎯 ${esc(g.n)} · restano ${eur0(r2((+g.target || 0) - goalSpent(g.id)))}`])).map(([v, l]) => `<button class="chip ${(t.og || '') === v ? 'on' : ''}" data-act="tx-og" data-v="${esc(v)}" type="button">${l}</button>`).join('')}</div>${t.og ? `<p class="muted" style="font-size:12.5px;margin:6px 2px 0">Fuori dal budget del mese. I soldi escono dal salvadanaio dell\u2019obiettivo (oggi ${eur(Math.max(0, goalPot(goalById(t.og))))}); se non bastano, il resto dal conto scelto.</p>` : ''}</div>` : '';
-  const catPart = ogPart + (t.kind === 'out' && (t.oblig || t.og || t.loan) ? '' : t.kind === 'out' ? `<div class="fld"><span>Voce di budget · quanto resta</span>${catGrid(t.cat, 'tx-cat', {stats: catStats(t.d.slice(0, 7), ex && ex.id)})}<div id="tx-hint">${catHintHTML(t.cat, false, '\u0000tx')}</div><div id="tx-sv">${svChipsHTML(w)}</div></div>`
+  const catPart = ogPart + (t.kind === 'out' && (t.og || t.loan) ? '' : t.kind === 'out' ? `<div class="fld"><span>${t.oblig ? 'Di che voce è · fuori budget' : 'Voce di budget · quanto resta'}</span>${catGrid(t.cat, 'tx-cat', t.oblig ? {} : {stats: catStats(t.d.slice(0, 7), ex && ex.id)})}<div id="tx-hint">${catHintHTML(t.cat, false, '\u0000tx')}</div><div id="tx-sv">${svChipsHTML(w)}</div></div>`
     : t.kind === 'in' ? (w._split ? splitRows() : `<div class="fld"><span>Tipo di entrata</span>${chipsGrid(cfg().incomeCats.filter(c => c !== 'Rientro prestito').concat('Rientro prestito'), t.cat, 'tx-icat').replace('data-v="Rientro prestito">Rientro prestito<', 'data-v="Rientro prestito">🤝 Rientro prestito<')}${!ex && t.cat !== 'Rientro prestito' ? '<button class="chipbtn" data-act="sp-on" type="button" style="margin-top:4px">＋ Dividi in più voci (es. stipendio + tredicesima)</button>' : ''}</div>${t.cat === 'Rientro prestito' ? rpFieldHTML(t) : ''}`)
     : `<div class="row2"><label class="fld"><span>Da</span><select id="tx-acc">${accOpts(t.acc)}</select></label><label class="fld"><span>A</span><select id="tx-to">${accOpts(t.to || 'Fondo casa')}</select></label></div>`);
   $('#tx-body', w).innerHTML = `<h3 class="sh-title">${ex ? 'Modifica movimento' : 'Nuovo movimento'}</h3><p class="sh-sub">${ex && (ex.who || ex.by) ? 'Registrato da ' + esc(ex.who || nameOf(ex.by) || 'qualcuno') + ' · ' : ''}${ex ? dateShort(ex.d) : 'Entrate, uscite e versamenti, insieme.'}</p>
@@ -3200,6 +3202,7 @@ function drawTx(w) {
     ${!w._fixedId && !(ex && ex.rec) && (t.d > today() || (ex && ex.plan)) ? `<div class="vrule" style="margin-top:0">📌 <b>Prevista</b>: con una data futura conta nel budget di quel mese e nel piano debiti, ma non tocca i saldi. Quando arriva il giorno la trovi in Da fare.</div>` : ''}
     ${t.kind === 'out' && (bud(t.cat) || {}).bills ? `<div class="fld"><span>Bolletta</span>${segHTML('tx-paid', [['paid', 'Già pagata'], ['due', 'Da pagare']], t.unpaid ? 'due' : 'paid')}</div>${t.unpaid ? `<label class="fld"><span>Scade il</span><input id="tx-due" type="date" value="${esc(t.due || '')}"></label>` : ''}` : ''}
     ${t.kind === 'out' && !t.og && !t.loan && !w._rec && !(ex && ex.rec) && !(ex && ex.pid) ? `<label class="check" style="margin:2px 0 10px"><input type="checkbox" id="tx-oblig" ${t.oblig ? 'checked' : ''}> 🧾 <span><b>Spesa obbligata</b> (viaggio necessario, medico, guasto…): fuori dal budget del mese, la paga prima il cuscinetto${hasPartner() ? ` · ${esc(apprName())} riceve un avviso` : ''}</span></label>` : ''}
+    ${t.kind === 'out' && !t.loan ? `<label class="check" style="margin:-4px 0 10px"><input type="checkbox" id="tx-onl" ${t.onl ? 'checked' : ''}> 🌐 <span><b>Comprato online</b> (Amazon, Shein, Temu…): conta per le sfide sugli acquisti online</span></label>` : ''}
     ${t.kind === 'out' && !t.og && !t.oblig && !w._rec && !ex ? `<label class="check" style="margin:${t.loan ? '2px' : '-4px'} 0 10px"><input type="checkbox" id="tx-loan" ${t.loan ? 'checked' : ''}> 🤝 <span><b>È un prestito</b> a una persona</span></label>${t.loan ? `<div class="row2"><label class="fld"><span>A chi</span><select id="tx-lp">${peopleL().map(x => `<option value="${esc(x.id)}" ${x.id === t.lpid ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}<option value="__new" ${t.lpid === '__new' ? 'selected' : ''}>＋ Nuova persona</option></select></label>${t.lpid === '__new' ? `<label class="fld"><span>Nome</span><input id="tx-ln" value="${esc(t.lname || '')}" placeholder="Nome" autocomplete="off"></label>` : `<label class="fld"><span>Rende entro</span><input id="tx-ldue" type="date" value="${esc(t.ldue || '')}"></label>`}</div><div class="vrule" style="margin-top:0">Esce dal 📦 Fuori budget. Se non basta, ti chiedo da dove togliere il resto.${hasPartner() ? ` ${esc(apprName())} riceve un avviso.` : ''}</div>` : ''}` : ''}
     ${t.kind === 'out' && !t.oblig && (tred > 0 || t.src === 'tredicesima') ? `<label class="check"><input type="checkbox" id="tx-tred" ${t.src === 'tredicesima' ? 'checked' : ''}> Pagata con la tredicesima (restano ${eur(tred)}) · escluso dal budget</label>` : ''}
     ${!ex && !w._fixedId && !t.og && !t.oblig && !t.loan && t.kind !== 'move' && !(t.kind === 'in' && t.cat === 'Rientro prestito') ? `<label class="check"><input type="checkbox" id="tx-rep" ${w._rep ? 'checked' : ''}> 🔁 Si ripete ogni mese in questo giorno</label>` : ''}
@@ -3223,7 +3226,7 @@ function readTx(w) {
   if (g('#tx-acc')) t.acc = g('#tx-acc').value;
   if (g('#tx-to')) t.to = g('#tx-to').value;
   if (t.kind === 'out' && (bud(picked(w, 'tx-cat') || t.cat) || {}).bills) { const p = picked(w, 'tx-paid'); if (p) t.unpaid = p === 'due' ? 1 : 0; if (g('#tx-due')) t.due = g('#tx-due').value || ''; } else t.unpaid = 0;
-  { const ob = g('#tx-oblig'); if (ob) t.oblig = ob.checked; }
+  { const ob = g('#tx-oblig'); if (ob) t.oblig = ob.checked; const on = g('#tx-onl'); if (on) t.onl = on.checked ? 1 : 0; }
   { const lo = g('#tx-loan'); if (lo) { t.loan = lo.checked; if (t.loan && !t.lpid) t.lpid = (peopleL()[0] || {}).id || '__new'; } const lp = g('#tx-lp'); if (lp) t.lpid = lp.value; const ln = g('#tx-ln'); if (ln) t.lname = ln.value; const ld = g('#tx-ldue'); if (ld) t.ldue = ld.value; }
   if (t.kind === 'out') { t.cat = picked(w, 'tx-cat') || t.cat; const tr = g('#tx-tred'); if (tr) { t.src = tr.checked ? 'tredicesima' : (t.src === 'tredicesima' ? '' : t.src); t.xb = tr.checked || (t.xb && t.src !== '' && t.src !== 'tredicesima'); } }
   if (t.kind === 'in' && !w._split) t.cat = picked(w, 'tx-icat') || t.cat;
@@ -3274,7 +3277,7 @@ async function saveTx(w, coverFrom, asOver) {
   }
   if (ogG) { t.oblig = false; t.cat = 'obj'; t.xb = true; if (t.src !== 'applepay') t.src = 'obj'; t.unpaid = 0; }
   const oblig = t.kind === 'out' && !ogG && !!t.oblig && !w._rec && !(ex && ex.rec);
-  if (oblig) { t.cat = 'straord'; t.xb = true; t.src = 'straord'; t.unpaid = 0; } else if (t.src === 'straord') { t.xb = false; t.src = ''; } else if (!ogG && (t.src === 'obj' || t.cat === 'obj')) { t.xb = false; if (t.src === 'obj') t.src = ''; if (t.cat === 'obj') t.cat = ''; }
+  if (oblig) { t.oc = bud(t.cat) ? t.cat : ''; t.cat = 'straord'; t.xb = true; t.src = 'straord'; t.unpaid = 0; } else if (t.src === 'straord') { t.xb = false; t.src = ''; } else if (!ogG && (t.src === 'obj' || t.cat === 'obj')) { t.xb = false; if (t.src === 'obj') t.src = ''; if (t.cat === 'obj') t.cat = ''; }
   if (t.kind === 'out' && !oblig && !ogG && !bud(t.cat)) { toast(t.cat === 'straord' ? 'Era una spesa obbligata: scegli una voce di budget' : 'Scegli una voce di budget'); return; }
   if (t.kind === 'move' && t.acc === t.to) { toast('Scegli due conti diversi'); return; }
   const fromAcc = t.kind === 'out' || t.kind === 'move' ? t.acc : '';
@@ -3294,7 +3297,7 @@ async function saveTx(w, coverFrom, asOver) {
   if (planF && t.kind === 'in' && cfg().income.some(i => i.n === t.cat)) { toast(`${t.cat} è già previsto ogni mese: qui aggiungi solo entrate in più`); return; }
   if (planF && t.kind === 'in' && (cfg().yearly || []).some(y => norm(y.n) === norm(t.cat))) { toast(`La ${t.cat.toLowerCase()} è già nel piano: la cambi in Obiettivi → Entrate in arrivo ogni anno`); return; }
   const unp = t.kind === 'out' && (bud(t.cat) || {}).bills && t.unpaid ? 1 : 0;
-  const doc = {kind: t.kind, a, cat: t.kind === 'move' ? '' : t.cat, note: t.note, d: t.d, acc: t.acc, to: t.kind === 'move' ? t.to : '', xb: t.kind === 'out' ? !!t.xb : false, src: t.kind === 'out' ? t.src : '', goal: t.goal || '', over: !!asOver, rec: (ex && ex.rec) || w._rec || '', plan: planF, unpaid: unp, due: unp ? (t.due || '') : (ex && ex.due) || '', og: ogG ? ogG.id : '', sv: t.kind === 'out' && subOf(t.cat, t.sv) ? t.sv : ''};
+  const doc = {kind: t.kind, a, cat: t.kind === 'move' ? '' : t.cat, note: t.note, d: t.d, acc: t.acc, to: t.kind === 'move' ? t.to : '', xb: t.kind === 'out' ? !!t.xb : false, src: t.kind === 'out' ? t.src : '', goal: t.goal || '', over: !!asOver, rec: (ex && ex.rec) || w._rec || '', plan: planF, unpaid: unp, due: unp ? (t.due || '') : (ex && ex.due) || '', og: ogG ? ogG.id : '', sv: t.kind === 'out' && subOf(oblig ? t.oc : t.cat, t.sv) ? t.sv : '', oc: oblig ? t.oc || '' : '', onl: t.kind === 'out' && (t.onl || isOnlineNote(t.note)) ? 1 : 0};
   if (ogG) w._txid = ex ? ex.id : w._fixedId || w._txid || newId();
   if (ex && ex.pid) Object.assign(doc, {pid: ex.pid, who: ex.who || ''});
   if (w._loanPid && !ex) Object.assign(doc, {pid: w._loanPid, due: w._loanDue || ''});
@@ -4425,12 +4428,28 @@ function loansRowHTML() {
   const tot = loansTotal(), n = peopleL().filter(x => personBal(x.id) > 0.009).length, ow = oweTotal();
   return `<div class="acc" data-act="loans"><div class="bico" style="--c:#FF9F43">🤝</div><div style="min-width:0"><div class="an">Soldi prestati</div><div class="as">${n ? `${n} ${n > 1 ? 'persone' : 'persona'} · fuori dal totale` : ow ? 'Nessuno ti deve soldi' : 'Nessuno · tocca per aggiungere'}</div>${ow ? `<div class="as"><span class="a">tu devi ${eur0(ow)}</span></div>` : ''}</div><div class="av num">${eur(tot)}</div><span class="chev" style="width:38px;text-align:center">›</span></div>`;
 }
+function loanRowHTML({x, b, o}) {
+  return `<div class="lrow" data-act="loan-person" data-id="${esc(x.id)}"><div class="bico" style="--c:#FF9F43">${esc((x.n.trim()[0] || '?').toUpperCase())}</div><div style="min-width:0;flex:1"><div class="t1 ell" style="font-weight:650">${esc(x.n)}</div><div>${flagsHTML(x.id)}${x.exp && b > 0.009 ? `<span class="t2" style="font-size:11.5px">rientro previsto ${dateShort(x.exp)}</span>` : ''}</div></div><div style="text-align:right">${b > 0.009 || !o ? `<div class="t2" style="font-size:11.5px">${b > 0.009 ? 'ti deve' : 'in pari'}</div><div class="num ${b > 0.009 ? 'g' : ''}" style="font-weight:750">${eur(Math.max(0, b))}</div>` : ''}${o ? `<div class="t2" style="font-size:11.5px">gli devi</div><div class="num a" style="font-weight:750">${eur(o)}</div>` : ''}</div></div>`;
+}
+// chi è in pari (non ti deve niente e tu non gli devi niente) finisce nello storico
+function loanPeople() {
+  const L = peopleL().map(x => ({x, b: personBal(x.id), o: personOwe(x.id)}));
+  const last = id => LTX().filter(t => t.pid === id).reduce((m, t) => t.d > m ? t.d : m, '');
+  return {open: L.filter(p => p.b > 0.009 || p.o > 0.009).sort((a, b) => (b.b + b.o) - (a.b + a.o)),
+    done: L.filter(p => !(p.b > 0.009 || p.o > 0.009)).map(p => Object.assign(p, {last: last(p.x.id)})).sort((a, b) => a.last < b.last ? 1 : a.last > b.last ? -1 : 0)};
+}
 function openLoans() {
-  const L = peopleL().map(x => ({x, b: personBal(x.id), o: personOwe(x.id)})).sort((a, b) => (b.b + b.o) - (a.b + a.o));
+  const {open, done} = loanPeople();
   const w = openSheet(`<h3 class="sh-title">🤝 Soldi prestati</h3><p class="sh-sub">Da rientrare: <b>${eur(loansTotal())}</b>${oweTotal() ? ` · tu devi <b class="a">${eur(oweTotal())}</b>` : ''}. Quando qualcuno rende, i soldi vanno ai debiti e le date si avvicinano.</p>
-    <div class="card tight">${L.length ? L.map(({x, b, o}) => `<div class="lrow" data-act="loan-person" data-id="${esc(x.id)}"><div class="bico" style="--c:#FF9F43">${esc((x.n.trim()[0] || '?').toUpperCase())}</div><div style="min-width:0;flex:1"><div class="t1 ell" style="font-weight:650">${esc(x.n)}</div><div>${flagsHTML(x.id)}${x.exp && b > 0.009 ? `<span class="t2" style="font-size:11.5px">rientro previsto ${dateShort(x.exp)}</span>` : ''}</div></div><div style="text-align:right">${b > 0.009 || !o ? `<div class="t2" style="font-size:11.5px">${b > 0.009 ? 'ti deve' : 'in pari'}</div><div class="num ${b > 0.009 ? 'g' : ''}" style="font-weight:750">${eur(Math.max(0, b))}</div>` : ''}${o ? `<div class="t2" style="font-size:11.5px">gli devi</div><div class="num a" style="font-weight:750">${eur(o)}</div>` : ''}</div></div>`).join('') : '<div class="empty" style="padding:18px">Nessun prestito registrato.</div>'}</div>
+    <div class="card tight">${open.length ? open.map(loanRowHTML).join('') : '<div class="empty" style="padding:18px">Nessuno ti deve soldi in questo momento.</div>'}</div>
+    ${done.length ? `<div class="card tight"><div class="setrow" data-act="loan-hist"><span>🗂️ Storico<br><small>${done.length} ${done.length === 1 ? 'persona in pari' : 'persone in pari'}: chi ha saldato, quando e come</small></span><span class="chev">›</span></div></div>` : ''}
     <button class="btn primary" data-act="loan-add">＋ Aggiungi prestito</button>`);
   w.dataset.loans = '1';
+}
+function openLoanHist() {
+  const {done} = loanPeople();
+  openSheet(`<h3 class="sh-title">🗂️ Storico prestiti</h3><p class="sh-sub">Chi ha saldato tutto. Tocca una persona per vedere ogni prestito e ogni rientro, con data e conto.</p>
+    <div class="card tight">${done.length ? done.map(p => `<div class="lrow" data-act="loan-person" data-id="${esc(p.x.id)}"><div class="bico" style="--c:#2EE59D">${esc((p.x.n.trim()[0] || '?').toUpperCase())}</div><div style="min-width:0;flex:1"><div class="t1 ell" style="font-weight:650">${esc(p.x.n)}</div><div class="t2" style="font-size:11.5px">${p.last ? 'ultimo movimento ' + dateShort(p.last) : 'nessun movimento'}</div></div><div style="text-align:right"><div class="t2" style="font-size:11.5px">✓ saldato</div><div class="num" style="font-weight:750">${eur(0)}</div></div></div>`).join('') : '<div class="empty" style="padding:18px">Nessuno in pari per ora.</div>'}</div>`);
 }
 // cosa c'è dietro ogni riga del registro di una persona
 function loanWhy(t) {
@@ -4878,6 +4897,7 @@ const ACT = {
   'seen-ok': el => { const seen = Object.assign({}, (S.real.state || {}).seenPlan || {}); for (const kv of (el.dataset.ids || '').split(';')) { const [k, v] = kv.split('='); if (k) seen[k] = v; } saveSeen(seen); render(); },
   loans: () => openLoans(),
   'loan-person': el => openLoanPerson(el.dataset.id),
+  'loan-hist': () => openLoanHist(),
   'loan-add': el => openLoanAdd(el.dataset.id),
   'loan-save': el => saveLoan(el.closest('.wrap')),
   'loan-repay': el => openLoanRepay(el.dataset.id),
@@ -7471,6 +7491,7 @@ const CH_GROUPS = [['cibo', '🍽️ Cibo'], ['shop', '🛍️ Shopping'], ['voc
 const KW_DELIVERY = ['glovo', 'deliveroo', 'just eat', 'justeat', 'uber eats', 'ubereats', 'delivery', 'domicilio'];
 const KW_BAR = ['bar', 'caffe', 'caffè', 'starbucks', 'colazione', 'cornetto'];
 const KW_ONLINE = ['amazon', 'shein', 'temu', 'zalando', 'aliexpress', 'ebay', 'vinted', 'wish'];
+function isOnlineNote(note) { const n = ' ' + norm(note || '').replace(/[^a-z0-9]+/g, ' ') + ' '; return KW_ONLINE.some(k => n.includes(' ' + k + ' ')); }
 const KW_TAXI = ['taxi', 'uber', 'free now', 'freenow', 'bolt', 'lime', 'dott', 'monopattino', 'itaxi'];
 const CHALLENGES = [
   {id: 'nodelivery', g: 'cibo', e: '🛵', t: '7 giorni senza delivery', d: 'Niente Glovo, Deliveroo, Just Eat, Uber Eats.', days: 7, lv: 1, kw: KW_DELIVERY},
@@ -7479,8 +7500,8 @@ const CHALLENGES = [
   {id: 'nobar7', g: 'cibo', e: '☕', t: '7 giorni senza bar', d: 'Caffè e colazioni a casa.', days: 7, lv: 1, kw: KW_BAR},
   {id: 'nobar', g: 'cibo', e: '☕', t: '14 giorni senza bar', d: 'Caffè e colazioni a casa per due settimane.', days: 14, lv: 2, kw: KW_BAR},
   {id: 'pranzo5', g: 'cibo', e: '🥪', t: '5 pranzi da casa in 7 giorni', d: 'Ogni volta che pranzi con cibo portato da casa, tocca «Fatto oggi».', days: 7, need: 5, ck: 1, lv: 1, per: 8},
-  {id: 'noonline7', g: 'shop', e: '📦', t: '7 giorni senza acquisti online', d: 'Niente Amazon, Shein, Temu, Zalando, AliExpress, eBay, Vinted.', days: 7, lv: 1, kw: KW_ONLINE},
-  {id: 'noonline30', g: 'shop', e: '🛍️', t: '30 giorni senza acquisti online', d: 'Un mese senza carrelli online.', days: 30, lv: 3, kw: KW_ONLINE},
+  {id: 'noonline7', g: 'shop', e: '📦', t: '7 giorni senza acquisti online', d: 'Niente Amazon, Shein, Temu, Zalando, AliExpress, eBay, Vinted.', days: 7, lv: 1, kw: KW_ONLINE, onl: 1},
+  {id: 'noonline30', g: 'shop', e: '🛍️', t: '30 giorni senza acquisti online', d: 'Un mese senza carrelli online.', days: 30, lv: 3, kw: KW_ONLINE, onl: 1},
   {id: 'wait48', g: 'shop', e: '⏳', t: 'Regola delle 48 ore per 7 giorni', d: 'Prima di ogni acquisto non previsto aspetti 48 ore. Ogni sera tocca «Fatto oggi».', days: 7, need: 7, ck: 1, lv: 2},
   {id: 'zero1', g: 'shop', e: '🧊', t: '1 giorno a spesa zero', d: 'Nessuna spesa registrata a mano per un giorno intero.', days: 1, zero: 1, lv: 1},
   {id: 'zero3', g: 'shop', e: '🧊', t: '3 giorni a spesa zero', d: 'Nessuna spesa registrata a mano per 3 giorni di fila.', days: 3, zero: 1, lv: 2},
@@ -7532,7 +7553,8 @@ const chAll = () => CHALLENGES.filter(ch => !ch.duo || hasPartner()).concat(chCu
 const chById = id => chAll().find(c => c.id === id) || CHALLENGES.concat(chCustom()).find(c => c.id === id);
 function chMatch(ch, t) {
   if (ch.zero) return true;
-  if (ch.cats && ch.cats.length && ch.cats.includes(t.cat)) return true;
+  if (ch.onl && t.onl) return true;
+  if (ch.cats && ch.cats.length && (ch.cats.includes(t.cat) || (t.cat === 'straord' && t.oc && ch.cats.includes(t.oc)))) return true;
   if (ch.kw && ch.kw.length) { const n = ' ' + norm(t.note).replace(/[^a-z0-9]+/g, ' ') + ' '; return ch.kw.some(k => { const w = norm(k).replace(/[^a-z0-9]+/g, ' ').trim(); return w && n.includes(' ' + w + ' '); }); }
   return false;
 }
@@ -8421,7 +8443,7 @@ function goalBoot() {
 }
 
 // fogli che si aggiornano da soli quando cambiano i dati
-openLoans = liveWrap(openLoans); openLoanPerson = liveWrap(openLoanPerson); openInArrivo = liveWrap(openInArrivo); openFutRecs = liveWrap(openFutRecs); openCushion = liveWrap(openCushion); openGsCards = liveWrap(openGsCards); openGsCard = liveWrap(openGsCard); openGsWhere = liveWrap(openGsWhere); openGsCmp = liveWrap(openGsCmp); chBoard = liveWrap(chBoard); openSit = liveWrap(openSit); goalList = liveWrap(goalList); openStress = liveWrap(openStress); openTxMenu = liveWrap(openTxMenu);
+openLoans = liveWrap(openLoans); openLoanHist = liveWrap(openLoanHist); openLoanPerson = liveWrap(openLoanPerson); openInArrivo = liveWrap(openInArrivo); openFutRecs = liveWrap(openFutRecs); openCushion = liveWrap(openCushion); openGsCards = liveWrap(openGsCards); openGsCard = liveWrap(openGsCard); openGsWhere = liveWrap(openGsWhere); openGsCmp = liveWrap(openGsCmp); chBoard = liveWrap(chBoard); openSit = liveWrap(openSit); goalList = liveWrap(goalList); openStress = liveWrap(openStress); openTxMenu = liveWrap(openTxMenu);
 boot();
 })();
 </script>
