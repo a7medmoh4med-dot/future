@@ -714,6 +714,10 @@ details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 .gs-add input{flex:1;min-width:0;border:1px solid var(--stroke2);background:rgba(255,255,255,.05);color:var(--text);border-radius:14px;padding:11px 12px;font-size:16px;outline:none}
 .gs-add input:focus{border-color:rgba(46,229,157,.6)}.gs-add .btn{width:46px;height:44px;padding:0;font-size:20px}
 .gs-sugg{margin:8px 0 4px}.gs-sugg:empty{display:none}.gs-sugg .chipbtn{font-size:12.5px;padding:7px 11px}
+/* barra fissa in basso nella lista della spesa: totale, buoni e campo per aggiungere sempre a portata */
+.gs-dock{position:sticky;bottom:calc(-1 * (env(safe-area-inset-bottom) + 24px));z-index:5;margin:14px -20px calc(-1 * (env(safe-area-inset-bottom) + 24px));padding:10px 20px calc(12px + env(safe-area-inset-bottom));background:rgba(22,23,28,.94);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid rgba(255,255,255,.08);border-radius:20px 20px 0 0}
+@media (min-width:900px){.gs-dock{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;align-items:center}.gs-dock .gs-sugg{grid-column:1/-1;grid-row:1}.gs-dock .gs-tot{grid-column:1;grid-row:2}.gs-dock .gs-bp{grid-column:1;grid-row:3}.gs-dock .gs-dest{grid-column:2;grid-row:2;border-top:0!important;margin-top:0!important}.gs-dock .gs-add{grid-column:2;grid-row:3}}
+.gs-dock .gs-tot{margin:0 4px 6px}.gs-dock .gs-dest{margin-top:6px;padding-top:6px}.gs-dock .gs-add{margin-top:6px;padding-top:0;border-top:0}.gs-dock .gs-sugg{max-height:34vh;overflow:auto}.gs-dock .gs-bp{margin:0 0 2px;padding:9px 12px!important}
 .gs-tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:12px 6px 0;font-weight:700;font-size:15px}.gs-tot b{font-size:18px;white-space:nowrap}
 .gs-trip{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 2px;font-size:14px}.gs-trip+.gs-trip{border-top:1px solid rgba(255,255,255,.05)}.gs-trip>span{min-width:0}.gs-trip b{white-space:nowrap}
 .gs-sw{display:flex;flex-wrap:wrap;gap:8px}.gs-c{width:34px;height:34px;border-radius:12px;border:2px solid transparent;background:var(--c);padding:0}.gs-c.on{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
@@ -6451,27 +6455,32 @@ function gsDraw(w, force) {
       ${!all.n && lastH ? `<div class="gs-lastm">${lastH}</div>` : ''}<div class="card tight gs-list">
         <div class="h-label gs-h">Da prendere${need.length ? ` · ${need.length}` : ''}</div>${gsGroupHTML(need, row) || '<div class="gs-empty">Niente da prendere qui</div>'}
         ${cart.length ? `<div class="h-label gs-h" style="margin-top:6px">Nel carrello · ${cart.length}</div>${gsGroupHTML(cart, row)}` : ''}
-        <div class="gs-dest"><span class="m">Aggiungi in</span><button class="chip ${gsDest(w) === 1 ? 'on' : ''}" data-act="gs-dest" data-v="1">📝 Lista</button><button class="chip ${gsDest(w) === 2 ? 'on' : ''}" data-act="gs-dest" data-v="2">🛒 Carrello</button></div>
-        <div class="gs-add"><input id="gs-q" placeholder="${gsDest(w) === 2 ? 'Cosa hai messo nel carrello?' : 'Aggiungi prodotto'}" autocomplete="off" enterkeyhint="done" value="${esc(st.q)}"><button class="btn sm primary" data-act="gs-add">＋</button></div>
-        <div class="gs-sugg" id="gs-sugg"></div>
       </div>
-      <div class="gs-tot"><span class="ell">Totale lista${inC.n ? ` <small class="m">· nel carrello ${eur(inC.tot)}</small>` : ''}</span><b class="num">${eur(all.tot)}</b></div>
+      <div class="gs-sugg" id="gs-sugg-f" style="margin:12px 2px 0"></div>
       ${items.some(i => i.st > 0 && gsElsewhere(i).length) ? `<button class="btn" style="margin-top:10px" data-act="gs-where" data-id="${esc(s.id)}">🧭 Dove conviene questa lista?</button>` : ''}
       ${(() => { const L = items.filter(i => i.st > 0).map(i => ({i, b: gsBetter(i)})).filter(o => o.b && o.b.diff != null); if (!L.length) return ''; const t = r2(L.reduce((a, o) => a + gsSaving(o.i, o.b), 0)); return `<div class="card tight gs-bp" data-act="gs-cmp" data-id="${esc(s.id)}"><div class="gs-bl"><span class="ell">💡 ${L.length} ${L.length === 1 ? 'prodotto costa' : 'prodotti costano'} meno altrove</span><b class="num g">−${eur(t)}</b></div></div>`; })()}
-      ${gsBpHTML(gsBpSplit(s.id, inC.n ? [2] : [1, 2]), !!inC.n)}
       ${cart.length ? `<button class="btn primary" data-act="gs-finish" data-id="${esc(s.id)}">✅ Ho finito la spesa</button>` : ''}
       ${all.n && lastH ? `<div class="gs-lastm">${lastH}</div>` : ''}
       ${others.length ? `<p class="ss" style="margin:10px 4px 0">Anche in lista: ${others.map(x => `<span class="lnk" data-act="gs-store" data-id="${esc(x.id)}">${esc(x.n)}</span>`).join(', ')}</p>` : ''}
     </div><div class="gs-side2">${lastH ? `<div class="gs-lasts">${lastH}</div>` : ''}
       ${trips.length ? `<div class="h-label" style="margin:12px 4px 6px">Ultime spese da ${esc(s.n)}</div><div class="card tight">${trips.map(t => `<div class="gs-trip" data-act="gs-trip" data-id="${esc(t.id)}" style="cursor:pointer"><span class="ell">${dm(t.d)}${t.rt ? ' · 🧾' : ''}${t.disc ? ` · <span class="g">sconti −${eur(t.disc)}</span>` : t.est ? ` · stima ${eur(t.est)}` : ''}</span><span class="gs-lr"><b class="num">${t.rt ? eur(t.rt) : t.paid ? eur(t.paid) : '—'}</b><span class="m">›</span></span></div>`).join('')}</div>` : ''}
       <button class="btn ghost" data-act="gs-store-edit" data-id="${esc(s.id)}">✏️ Modifica ${esc(s.n)}</button>
-    </div></div>`;
+    </div></div>
+    <div class="gs-dock">
+      <div class="gs-sugg" id="gs-sugg"></div>
+      <div class="gs-tot"><span class="ell">Totale lista${inC.n ? ` <small class="m">· nel carrello ${eur(inC.tot)}</small>` : ''}</span><b class="num">${eur(all.tot)}</b></div>
+      ${gsBpHTML(gsBpSplit(s.id, inC.n ? [2] : [1, 2]), !!inC.n)}
+      <div class="gs-dest"><span class="m">Aggiungi in</span><button class="chip ${gsDest(w) === 1 ? 'on' : ''}" data-act="gs-dest" data-v="1">📝 Lista</button><button class="chip ${gsDest(w) === 2 ? 'on' : ''}" data-act="gs-dest" data-v="2">🛒 Carrello</button></div>
+      <div class="gs-add"><input id="gs-q" placeholder="${gsDest(w) === 2 ? 'Cosa hai messo nel carrello?' : 'Aggiungi prodotto'}" autocomplete="off" enterkeyhint="done" value="${esc(st.q)}"><button class="btn sm primary" data-act="gs-add">＋</button></div>
+    </div>`;
   gsSugg(w);
   if (focused) { const q = $('#gs-q', w); if (q) { q.focus(); try { q.setSelectionRange(q.value.length, q.value.length); } catch (e) {} } }
 }
 function gsSugg(w) {
-  const box = $('#gs-sugg', w); if (!box) return;
-  const sid = w._gs.s, q = norm(w._gs.q).trim(), mine = gsItems(sid), hit = i => !q || norm(i.n).includes(q);
+  const sid = w._gs.s, q = norm(w._gs.q).trim();
+  // mentre scrivi i suggerimenti stanno nella barra fissa, sopra il campo; altrimenti nella pagina, sotto la lista
+  const dock = $('#gs-sugg', w), flow = $('#gs-sugg-f', w), box = q ? dock : (flow || dock); if (!box) return; if (box !== dock && dock) dock.innerHTML = ''; if (box !== flow && flow) flow.innerHTML = '';
+  const mine = gsItems(sid), hit = i => !q || norm(i.n).includes(q);
   const own = mine.filter(i => i.st === 0 && hit(i)).sort((a, b) => (b.lb || '').localeCompare(a.lb || '') || a.n.localeCompare(b.n));
   // prodotti che compri negli altri negozi e che qui non ci sono ancora: stesso nome, senza prezzo finché non lo metti
   const other = []; for (const i of gsAll().filter(x => x.t === 'i' && x.s !== sid && hit(x)).sort((a, b) => (b.lb || b.pd || '').localeCompare(a.lb || a.pd || ''))) {
@@ -8677,7 +8686,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v73'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v74'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
