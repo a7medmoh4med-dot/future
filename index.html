@@ -690,7 +690,7 @@ details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 .gs-bp{margin-top:10px;cursor:pointer;padding:12px 14px!important}.gs-bp b{font-weight:800}.gs-bpt{font-size:13px;margin-top:4px;color:var(--muted)}
 .gs-nb{font-size:11px;letter-spacing:-2px;margin-right:2px}
 .gs-rep{font-size:12px;font-weight:700;color:var(--muted);padding:10px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gs-rep small{opacity:.7;font-weight:700;margin-left:2px}
-.gr-row{padding:10px 0}.gr-row+.gr-row{border-top:1px solid rgba(255,255,255,.06)}.gr-n{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--muted)}
+.gr-ni{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;color:inherit;height:42px;font:inherit}.gr-row{padding:10px 0}.gr-row+.gr-row{border-top:1px solid rgba(255,255,255,.06)}.gr-n{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--muted)}
 .gr-sel{width:100%;background:rgba(255,255,255,.06);color:var(--text);border:1px solid var(--stroke2);border-radius:12px;padding:9px 10px;font-size:15px}
 .gs-cmp{font-size:12px;color:var(--green);margin-top:3px}.gs-cmp.m{color:var(--muted)}
 .gs-homecards{display:block;width:100%;text-align:left;padding:12px 16px!important;font-size:14.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
@@ -6741,39 +6741,87 @@ async function gsPaperText(file) {
   }
   const r = await T.recognize(cv, 'ita'); return (r && r.data && r.data.text) || '';
 }
-// righe di uno scontrino stampato: «NOME 4,67 10,00» (prezzo e IVA), «3 X 1,00 3,00» (quantità), «0,456 kg x 9,90», «SCONTO -1,00», «TOTALE»
-function gsParsePaper(text, storeN) {
-  const num = x => parseAmt(String(x).replace(/[oO]/g, '0').replace(/\s/g, '').replace('.', ',')), IVA = [4, 5, 10, 22];
-  const L = String(text || '').split(/\n+/).map(x => x.replace(/[|“”"'`_~=:;—–]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
-  let i0 = L.findIndex(x => /descrizion|prezzo|%\s*iva/i.test(x)); if (i0 < 0) i0 = L.findIndex(x => /documento commerciale/i.test(x));
-  const items = []; let total = 0, date = '', pend = '', lastLine = null;
+// righe di uno scontrino stampato: «NOME 4,67 10,00» (prezzo e % IVA), «3 X 1,00 3,00» (quantità), «0,456 kg x 9,90», «SCONTO -1,00», «TOTALE».
+// Funziona anche quando il testo arriva a colonne (prima tutti i nomi, poi tutti i prezzi), come succede copiando dall'iPhone.
+function gsParsePaper(text, storeN, merged) {
+  const IVA = [4, 5, 10, 22], AMT = /-?\d{1,4}\s?[.,]\s?\d{2}(?![\d])/g;
+  const num = x => parseAmt(String(x).replace(/[oO]/g, '0').replace(/\s/g, '').replace('.', ','));
+  const isIva = v => IVA.some(x => Math.abs(x - v) < 0.001);
+  const L = String(text || '').split(/\n+/).map(x => x.replace(/[|“”"'`_~=;—–€]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  let i0 = L.findIndex(x => /descrizion|%\s*iva\b/i.test(x)); if (i0 < 0) i0 = L.findIndex(x => /documento commerciale|vendita o prestazione/i.test(x));
+  let total = 0, date = '';
   const dm2 = String(text).match(/\b(\d{2})[\/.-](\d{2})[\/.-](\d{2,4})\b/); if (dm2) { const y = dm2[3].length === 2 ? '20' + dm2[3] : dm2[3], iso = `${y}-${dm2[2]}-${dm2[1]}`; if (/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(iso) && iso <= today()) date = iso; }
+  // 1. righe del corpo, fino al totale
+  const body = [];
   for (let k = Math.max(0, i0 + 1); k < L.length; k++) {
     const l = L[k];
-    if (/otale|complessiv|da pagare|pagamento|contant|resto|cu.? iva|importo pagato/i.test(l)) { if (/otale|complessiv/i.test(l) && !total) { const m = l.match(/\d{1,4}[.,]\d{2}/g); if (m) total = Math.max(...m.map(num)); } if (/otale|complessiv|pagamento|cu.? iva/i.test(l)) break; continue; }
-    const amts = (l.match(/-?\d{1,4}[.,]\d{2}(?!\d)/g) || []).map(num);
-    const q = l.match(/^(\d{1,3}(?:[.,]\d{1,3})?)\s*(kg)?\s*[xX×*]\s*(\d{1,4}[.,]\d{2})/i);
-    if (q) {
-      const kg = !!q[2] || /[.,]\d{3}$/.test(q[1]), qq = num(q[1].replace(',', '.').replace(/[.,](\d{3})$/, '.$1')), up = num(q[3]);
-      const qv = kg ? parseFloat(q[1].replace(',', '.')) : parseInt(q[1], 10);
-      const net = r2(qv * up), name = pend || (lastLine && lastLine.n) || 'Prodotto';
-      if (pend || !lastLine) items.push({n: name, q: qv, p: kg ? net : up, ppk: kg ? up : 0, net, sc: 0, u: kg ? 'kg' : 'pz'});
-      else items.push({n: lastLine.n, q: qv, p: kg ? net : up, ppk: kg ? up : 0, net, sc: 0, u: kg ? 'kg' : 'pz'});
-      pend = ''; lastLine = items[items.length - 1]; void qq; continue;
-    }
-    if (/sconto|promo|risparmi|buono sconto/i.test(l) && amts.length && items.length) { const v = Math.abs(amts[amts.length - 1]); const it = items[items.length - 1]; it.sc = r2((it.sc || 0) + v); it.net = r2(it.net - v); continue; }
-    const name = l.replace(/-?\d{1,4}[.,]\d{2}(?!\d).*$/, '').replace(/^[^A-Za-z0-9(]+/, '').trim();
-    let pr = amts.filter(v => v > 0);
-    if (pr.length >= 2 && IVA.some(v => Math.abs(v - pr[pr.length - 1]) <= 0.5)) pr = pr.slice(0, -1); // ultima colonna = % IVA (anche se letta male, es. 04,10)
-    else if (pr.length === 1 && IVA.includes(pr[0]) && name.replace(/[^a-z]/gi, '').length >= 3 && (/(^|\s)0[45][.,]00\s*$/.test(l) || /^\d{1,3}(?:[.,]\d{1,3})?\s*(kg)?\s*[xX×*]\s*\d/i.test(L[k + 1] || ''))) pr = []; // solo l'IVA: il prezzo è nella riga della quantità
-    const price = pr.length ? pr[pr.length - 1] : 0, letters = name.replace(/[^a-z]/gi, '').length;
-    if (letters >= 3 && price > 0 && price < 1000) { items.push({n: name, q: 1, p: price, ppk: 0, net: price, sc: 0, u: 'pz'}); lastLine = items[items.length - 1]; pend = ''; }
-    else if (letters >= 3) { pend = name; }
-    else if (price > 0 && pend) { items.push({n: pend, q: 1, p: price, ppk: 0, net: price, sc: 0, u: 'pz'}); lastLine = items[items.length - 1]; pend = ''; }
+    if (/otale|complessiv/i.test(l)) { const m = l.match(AMT); if (m) total = Math.max(...m.map(num)); else { const n2 = (L[k + 1] || '').match(AMT); if (n2) total = num(n2[0]); } break; }
+    if (/da pagare|pagamento|contant|resto|cu.? iva|importo pagato|subtotale/i.test(l)) break;
+    if (/^(descrizion|prezzo|%?\s*iva)\b/i.test(l)) continue;
+    body.push(l);
   }
+  if (!total) { const tl = L.find(x => /otale|complessiv/i.test(x)); if (tl) { const m = tl.match(AMT); if (m) total = Math.max(...m.map(num)); } }
+  // 2. tipo di ogni riga
+  const QX = /^[^\d]{0,3}?(\d{1,3}(?:[.,]\d{1,3})?)\s*(kg)?\s*[xX×*]\s*(\d{1,4}\s?[.,]\s?\d{2})/i;
+  const rows = body.map(l => {
+    const amts = (l.match(AMT) || []).map(num), q = l.match(QX);
+    if (q) { const kg = !!q[2] || /[.,]\d{3}$/.test(q[1]), qv = kg ? parseFloat(q[1].replace(',', '.')) : parseInt(q[1], 10); return {t: 'q', q: qv, up: num(q[3]), kg, rest: amts.slice(1)}; }
+    if (/sconto|promo|risparmi/i.test(l) && amts.length) return {t: 'd', v: Math.abs(amts[amts.length - 1])};
+    const name = l.replace(AMT, ' ').replace(/[^A-Za-zÀ-ÿ0-9().,%/ -]/g, ' ').replace(/\s+/g, ' ').replace(/^[^A-Za-z0-9(]+/, '').trim();
+    const letters = name.replace(/[^a-zà-ÿ]/gi, '').length;
+    return {t: letters >= 3 ? 'n' : amts.length ? 'a' : 'x', n: name, amts};
+  });
+  // testo a colonne (prima tutti i nomi, poi tutti i prezzi): si rimettono insieme riga per riga e si rilegge
+  if (!merged) {
+    const fa = rows.findIndex(r => r.t === 'a');
+    if (fa >= 3) {
+      const names = body.slice(0, fa).filter((l, k) => rows[k].t === 'q' || (rows[k].t === 'n' && !rows[k].amts.length)), pl = body.slice(fa).filter((l, k) => rows[fa + k].t === 'a');
+      if (names.length >= 3 && pl.length >= 3 && names.length === body.slice(0, fa).length) {
+        const mergedTxt = names.map((n, k) => n + (pl[k] ? ' ' + pl[k] : '')).join('\n') + (total ? `\nTOTALE ${String(total).replace('.', ',')}` : '');
+        const r2x = gsParsePaper('DESCRIZIONE\n' + mergedTxt, storeN, 1); if (date && !r2x.date) r2x.date = date; return r2x;
+      }
+    }
+  }
+  // c'è la colonna dell'IVA? (Carrefour, Lidl…): la maggior parte delle righe con prezzo finisce con 4/5/10/22
+  const withA = rows.filter(r => r.amts && r.amts.length), ivaCol = withA.length >= 3 && withA.filter(r => isIva(r.amts[r.amts.length - 1])).length >= withA.length * 0.6;
+  const prices = r => { let a = (r.amts || []).filter(v => v > 0); if (ivaCol && a.length && (isIva(a[a.length - 1]) || (a.length >= 2 && IVA.some(x => Math.abs(x - a[a.length - 1]) <= 0.5)))) a = a.slice(0, -1); return a; };
+  const items = []; let pend = null;
+  const push = (n, q, p, net, kg) => items.push({n, q, p: kg ? net : p, ppk: kg ? p : 0, net: r2(net), sc: 0, u: kg ? 'kg' : 'pz', chk: 0});
+  // 3a. testo per righe
+  const orphanP = [];
+  rows.forEach((r, k) => {
+    if (r.t === 'q') {
+      const net = r2(r.q * r.up), base = pend || (items.length ? items[items.length - 1].n : 'Prodotto');
+      push(base, r.q, r.up, net, r.kg); pend = null; return;
+    }
+    if (r.t === 'd') { const it = items[items.length - 1]; if (it) { it.sc = r2(it.sc + r.v); it.net = r2(it.net - r.v); } return; }
+    const pr = prices(r);
+    if (r.t === 'n') {
+      if (pend) items.push({n: pend, q: 1, p: 0, ppk: 0, net: 0, sc: 0, u: 'pz', chk: 1}); // nome senza prezzo: da scrivere
+      if (pr.length) { push(r.n, 1, pr[pr.length - 1], pr[pr.length - 1]); pend = null; }
+      else if ((rows[k + 1] && rows[k + 1].t === 'q') || !(r.amts || []).length) pend = r.n; // il prezzo arriva dopo (quantità o colonna)
+      else { items.push({n: r.n, q: 1, p: 0, ppk: 0, net: 0, sc: 0, u: 'pz', chk: 1}); pend = null; } // c'è solo l'IVA: prezzo da scrivere
+      return;
+    }
+    if (r.t === 'a') { if (pr.length && pend) { push(pend, 1, pr[pr.length - 1], pr[pr.length - 1]); pend = null; } else orphanP.push(...pr); }
+  });
+  if (pend) items.push({n: pend, q: 1, p: 0, ppk: 0, net: 0, sc: 0, u: 'pz', chk: 1});
+  // 3b. testo a colonne: nomi senza prezzo + prezzi da soli → si abbinano in ordine
+  const empty = items.filter(x => x.chk);
+  if (empty.length && orphanP.length) { const P = orphanP.filter(v => !(ivaCol && isIva(v))); empty.forEach((it, k) => { if (P[k] > 0) { it.p = P[k]; it.net = P[k]; it.chk = 0; } }); }
+  items.forEach(x => { x.n = x.n.replace(/[\s,.%;:(]+$/, '').slice(0, 40) || x.n; });
   const sum = r2(items.reduce((a, x) => a + x.net, 0)), disc = r2(items.reduce((a, x) => a + (x.sc || 0), 0));
-  if (total && (total < sum * 0.6 || total > sum * 1.6)) total = 0; // totale letto male: vale la somma delle righe
-  return {ok: items.length > 0, store: storeN, date, items, total: total || sum, sum, disc, pay: [], paper: 1};
+  if (total && (total < sum * 0.5 || total > sum * 2)) total = 0;
+  if (total) total = r2(total);
+  return {ok: items.length > 0, store: storeN, date, items, total: total || sum, sum, disc, pay: [], paper: 1, totRead: !!total};
+}
+function gsPaperPaste(sid, txt) {
+  const s = gsStore(sid); if (!s) return;
+  if (!String(txt).trim()) { toast('Incolla prima il testo dello scontrino'); return; }
+  const r = gsParsePaper(txt, s.n);
+  if (!r.ok) { toast('Nel testo non trovo righe con un prezzo: copia tutto lo scontrino, dall\u2019intestazione al totale'); return; }
+  $$('#sheets .wrap').filter(x => x._gq).forEach(x => closeSheet(x));
+  return openGsReceipt(s.id, r, '');
 }
 async function gsPaper(sid, file) {
   const s = gsStore(sid); if (!s) return;
@@ -6791,7 +6839,11 @@ function openGsQr(sid) {
   const s = gsStore(sid); if (!s) return;
   return openSheet(`<h3 class="sh-title">🧾 Scontrino</h3><p class="sh-sub">Leggo lo scontrino di ${esc(s.n)}: dal QR dello scontrino digitale oppure dalla foto dello scontrino di carta. Aggiorno i prezzi dei prodotti e chiudo la spesa.</p>
     <button class="btn primary" data-act="gs-qr-scan" data-id="${esc(s.id)}">📷 Fotografa il QR dello scontrino</button>
-    <button class="btn" data-act="gs-paper-scan" data-id="${esc(s.id)}">🧾 Fotografa lo scontrino di carta (senza QR)</button>
+    <div class="h-label" style="margin:16px 4px 6px">Scontrino di carta (senza QR)</div>
+    <div class="card tight" style="cursor:default;padding:12px 14px"><b>Il modo più preciso: il testo letto dall'iPhone</b><p class="ss" style="margin:4px 0 8px">Fotografa lo scontrino con la Fotocamera, apri la foto, tocca l'icona del testo (in basso a destra) → <b>Copia tutto</b>, poi incolla qui.</p>
+      <textarea id="gq-t" rows="3" placeholder="Incolla qui il testo dello scontrino" style="width:100%;resize:vertical"></textarea>
+      <button class="btn primary" data-act="gs-paper-paste" data-id="${esc(s.id)}" style="margin-top:8px">Leggi il testo incollato</button></div>
+    <button class="btn" data-act="gs-paper-scan" data-id="${esc(s.id)}">🧾 Oppure fotografa lo scontrino qui (lettura più lenta e meno precisa)</button>
     <label class="fld" style="margin-top:12px"><span>Oppure incolla il link del QR</span><input id="gq-u" placeholder="https://…" autocomplete="off" inputmode="url"></label>
     <button class="btn" data-act="gs-qr-paste" data-id="${esc(s.id)}">Leggi lo scontrino</button>
     ${s.qr && s.qr.u ? `<button class="btn ghost" data-act="gs-qr-last" data-id="${esc(s.id)}">Rileggi l’ultimo scontrino (${dm(s.qr.d || today())})</button>` : ''}`);
@@ -6841,16 +6893,24 @@ function openGsReceipt(sid, r, u) {
     <p class="sh-sub">${r.items.length} righe${r.disc ? ` · sconti <b class="g">−${eur(r.disc)}</b>` : ''} · totale <b>${eur(r.total || r.sum)}</b>${Math.abs((r.total || 0) - r.sum) > 0.02 ? ` <span class="a">(righe lette ${eur(r.sum)})</span>` : ''}</p>
     ${bp.length || card.length ? `<div class="card tight gs-bp" style="cursor:default">${bp.length ? `<div class="gs-bl"><span class="ell">🎫 Buoni pasto${(gsBp().v > 0 && Math.abs(bpTot / gsBp().v - Math.round(bpTot / gsBp().v)) < 0.01) ? ` · ${Math.round(bpTot / gsBp().v)} buoni` : ''}</span><b class="num">${eur(bpTot)}</b></div>` : ''}${card.length ? `<div class="gs-bl" style="margin-top:4px"><span class="ell">💳 ${esc(card.map(x => gsPretty(x.n)).join(', '))}</span><b class="num">${eur(cardTot)}</b></div>` : ''}</div>` : ''}
     ${(() => { const old = r.doc && gsTrips().find(t => t.doc === r.doc && t.d === (r.date || today())); return old ? `<div class="vrule a" style="font-size:13px">Questo scontrino è già salvato: se lo riapplichi aggiorno la stessa spesa, non ne aggiungo un\u2019altra.</div>` : ''; })()}
-    <p class="ss" style="margin:12px 4px 6px">Controlla a quale prodotto va ogni riga. La scelta resta: dalla prossima volta questa riga va da sola nel prodotto giusto.</p>
-    <div class="card tight">${r.items.map((l, k) => `<div class="gr-row"><div class="gs-bl"><span class="ell gr-n">${esc(l.n)}</span><b class="num">${eur(l.net)}</b></div>
-      <div class="gs-s" style="margin:2px 0 6px"><span class="ell">${l.u === 'kg' ? `${String(l.q).replace('.', ',')} kg × ${eur(l.ppk)}/kg` : `${l.q} × ${eur(l.p)}`}${l.sc ? ` · <span class="g">sconto −${eur(l.sc)}</span>` : ''}</span></div>
+    <p class="ss" style="margin:12px 4px 6px">${r.paper ? 'Controlla nome e prezzo di ogni riga e a quale prodotto va.' : 'Controlla a quale prodotto va ogni riga.'} La scelta resta: dalla prossima volta questa riga va da sola nel prodotto giusto.</p>
+    <div class="card tight">${r.items.map((l, k) => `<div class="gr-row" data-grr="${k}"><div class="gs-bl" style="gap:8px"><input class="gr-ni" data-grn="${k}" value="${esc(r.paper ? gsPretty(l.n) : l.n)}" autocomplete="off" style="flex:1;min-width:0;padding:6px 8px;font-size:14px"><div class="amtin sm" style="width:108px;flex:none"><input data-grp="${k}" inputmode="decimal" value="${l.net ? nf2.format(l.net) : ''}" placeholder="prezzo" style="${l.chk ? 'border-color:var(--r,#ff6b6b)' : ''}"><b>€</b></div></div>
+      <div class="gs-s" style="margin:2px 0 6px"><span class="ell">${l.u === 'kg' ? `${String(l.q).replace('.', ',')} kg × ${eur(l.ppk)}/kg` : l.q > 1 ? `${l.q} × ${eur(l.p)}` : ''}${l.sc ? ` · <span class="g">sconto −${eur(l.sc)}</span>` : ''}</span></div>
       <select data-grk="${k}" class="gr-sel">${opts(k, map[k])}</select></div>`).join('')}</div>
-    <div class="ci-r" style="margin:12px 6px 0"><span id="gr-sum" class="ell m"></span></div>
+    <div class="ss" id="gr-chk" style="margin:12px 6px 0"></div>
+    <div class="ci-r" style="margin:8px 6px 0"><span id="gr-sum" class="ell m"></span></div>
     <button class="btn primary" data-act="gs-rc-apply">${cartN ? 'Aggiorna i prezzi e chiudi la spesa' : 'Aggiorna i prezzi'}</button>
     ${cardTot || bpTot ? `<div class="row2">${bpTot ? `<button class="btn" data-act="gs-rc-pay" data-a="${bpTot}" data-n="buoni pasto">Registra ${eur(bpTot)} buoni</button>` : ''}${cardTot ? `<button class="btn" data-act="gs-rc-pay" data-a="${cardTot}" data-n="carta">Registra ${eur(cardTot)} carta</button>` : ''}</div>` : ''}
-    ${u ? `<button class="btn ghost" data-act="gs-rc-open">Apri lo scontrino originale</button>` : `<p class="ss" style="margin:10px 6px 0">Letto dalla foto: se una riga o un prezzo non torna, scegli «Non salvare questa riga» e correggilo poi nel prodotto. Con la foto dritta e lo scontrino steso la lettura viene meglio.</p>`}`);
+    ${u ? `<button class="btn ghost" data-act="gs-rc-open">Apri lo scontrino originale</button>` : `<p class="ss" style="margin:10px 6px 0">Nomi e prezzi si correggono toccandoli. Una riga che non serve: «Non salvare questa riga».</p>`}`);
   w._gr = {sid, r, u, map: map.slice()};
-  const sum = () => { const m = w._gr.map, upd = new Set(m.filter(x => x !== 'new' && x !== 'skip')).size, nw = m.filter(x => x === 'new').length, sk = m.filter(x => x === 'skip').length; $('#gr-sum', w).textContent = `${upd} prodotti aggiornati · ${nw} nuovi${sk ? ` · ${sk} non salvate` : ''}`; };
+  // nome e prezzo si possono correggere: la somma si confronta con il totale dello scontrino
+  w.addEventListener('input', e => {
+    const n = e.target.closest('[data-grn]'), p = e.target.closest('[data-grp]');
+    if (n) { const k = +n.dataset.grn, l = r.items[k]; l.n = n.value.trim() || l.n; const sel = $(`[data-grk="${k}"]`, w), o = sel && sel.querySelector('option[value="new"]'); if (o) o.textContent = '＋ Nuovo: ' + gsPretty(l.n); }
+    if (p) { const k = +p.dataset.grp, l = r.items[k], v = parseAmt(p.value); l.net = v > 0 ? r2(v) : 0; l.chk = l.net ? 0 : 1; if (l.u === 'kg') l.ppk = l.q ? r2((l.net + (l.sc || 0)) / l.q) : l.ppk; else l.p = r2((l.net + (l.sc || 0)) / (l.q || 1)); p.style.borderColor = l.net ? '' : 'var(--r,#ff6b6b)'; }
+    if (n || p) sum();
+  });
+  const sum = () => { const m = w._gr.map, upd = new Set(m.filter(x => x !== 'new' && x !== 'skip')).size, nw = m.filter(x => x === 'new').length, sk = m.filter(x => x === 'skip').length; const tot = r2(r.items.reduce((a, l, k) => a + (m[k] === 'skip' ? 0 : l.net), 0)), dif = r.total ? r2(r.total - r2(r.items.reduce((a, l) => a + l.net, 0))) : 0, miss = r.items.filter(l => !l.net).length; $('#gr-chk', w).innerHTML = r.paper ? (miss ? `<span class="a">⚠️ ${miss} ${miss === 1 ? 'riga senza prezzo' : 'righe senza prezzo'}: scrivilo nel riquadro rosso</span>` : !r.totRead ? `<span class="a">Totale dello scontrino non letto: le righe fanno ${eur(r2(r.items.reduce((a, l) => a + l.net, 0)))}, confrontalo con il totale stampato</span>` : Math.abs(dif) < 0.015 ? `<span class="g">✓ Le righe fanno ${eur(r.total)}: tornano con il totale dello scontrino</span>` : `<span class="a">⚠️ Le righe fanno ${eur(r2(r.total - dif))}, il totale letto è ${eur(r.total)}: differenza ${eur(Math.abs(dif))}. Controlla i prezzi</span>`) : ''; void tot; $('#gr-sum', w).textContent = `${upd} prodotti aggiornati · ${nw} nuovi${sk ? ` · ${sk} non salvate` : ''}`; };
   w.addEventListener('change', e => { const sel = e.target.closest('[data-grk]'); if (sel) { w._gr.map[+sel.dataset.grk] = sel.value; sum(); } });
   sum();
   return w;
@@ -7144,6 +7204,7 @@ Object.assign(ACT, {
   'gs-qr-last': el => { const s = gsStore(el.dataset.id); if (s && s.qr) gsReceipt(s.id, s.qr.u); },
   'gs-rc-apply': el => gsReceiptApply(el.closest('.wrap')),
   'gs-paper-scan': el => gsPaper(el.dataset.id),
+  'gs-paper-paste': el => gsPaperPaste(el.dataset.id, ($('#gq-t', el.closest('.wrap')).value || '')),
   'gs-rc-open': el => { const w = el.closest('.wrap'); if (w && w._gr && /^https?:\/\//i.test(w._gr.u)) window.open(w._gr.u, '_blank', 'noopener'); },
   'gs-rc-pay': el => { const w = el.closest('.wrap'), s = w && w._gr ? gsStore(w._gr.sid) : null; openTx({_new: true, kind: 'out', a: +el.dataset.a, cat: gsCat(s), note: `${s ? s.n : 'Spesa'} · ${el.dataset.n}`, d: (w && w._gr && w._gr.r.date) || today(), acc: mainAcc(), to: 'Fondo casa', xb: false, src: ''}); },
   'gs-qr-open': el => { const s = gsStore(el.dataset.id); if (s && s.qr && /^https?:\/\//i.test(s.qr.u)) window.open(s.qr.u, '_blank', 'noopener'); },
@@ -8573,7 +8634,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v68'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v69'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
