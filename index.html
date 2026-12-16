@@ -7559,7 +7559,9 @@ function chMatch(ch, t) {
   return false;
 }
 // spese che contano per una sfida: solo uscite registrate a mano; se non è di coppia, solo quelle di chi l'ha iniziata
-const chTxOk = (ch, t, who) => t.kind === 'out' && !t.rec && !t.plan && (ch.duo || !who || !t.by || t.by === who);
+// chi ha registrato la spesa: la sfida salva il nome, i movimenti l'account (by) e a volte il nome (who)
+const txAuthorIs = (t, who) => t.by === who || t.who === who || (!!t.by && nameOf(t.by) === who) || (!!t.by && t.by === S.uid && who === meNow());
+const chTxOk = (ch, t, who) => t.kind === 'out' && !t.rec && !t.plan && (ch.duo || !who || (!t.by && !t.who) || txAuthorIs(t, who));
 function chHits(ch, st) {
   const end = chAdd(st.start, Math.max(0, ch.days - 1));
   return TX().filter(t => chTxOk(ch, t, st.by) && t.d >= st.start && t.d <= end && chMatch(ch, t)).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
@@ -8449,7 +8451,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v65'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v66'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
