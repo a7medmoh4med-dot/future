@@ -3182,7 +3182,6 @@ function drawTx(w) {
   const t = w._t, ex = w._ex;
   if (t.kind === 'out' && t.cat === 'straord') { t.oblig = true; t.cat = t.oc && bud(t.oc) ? t.oc : ''; }
   if (t.oblig === undefined) t.oblig = false;
-  if (t.onl === undefined) t.onl = t.kind === 'out' && isOnlineNote(t.note) ? 1 : 0;
   if (t.sv === undefined) t.sv = t.kind === 'out' ? guessSv(t.cat, t.note) : '';
   const tred = treddResidual();
   const splitRows = () => `<div class="fld"><span>Parti dell\u2019entrata · totale ${eur(splitSum(w))}</span>${w._split.map((p, i) => `<div class="edrow3" style="grid-template-columns:minmax(0,1fr) 112px 42px"><select class="plain" data-sp="${i}" data-spf="cat">${cfg().incomeCats.map(c => `<option ${c === p.cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select><input class="plain" data-sp="${i}" data-spf="a" inputmode="decimal" value="${esc(p.a || '')}" placeholder="0,00"><button class="tg" data-act="sp-del" data-i="${i}" type="button" aria-label="Togli parte">✕</button></div>`).join('')}
@@ -3202,7 +3201,6 @@ function drawTx(w) {
     ${!w._fixedId && !(ex && ex.rec) && (t.d > today() || (ex && ex.plan)) ? `<div class="vrule" style="margin-top:0">📌 <b>Prevista</b>: con una data futura conta nel budget di quel mese e nel piano debiti, ma non tocca i saldi. Quando arriva il giorno la trovi in Da fare.</div>` : ''}
     ${t.kind === 'out' && (bud(t.cat) || {}).bills ? `<div class="fld"><span>Bolletta</span>${segHTML('tx-paid', [['paid', 'Già pagata'], ['due', 'Da pagare']], t.unpaid ? 'due' : 'paid')}</div>${t.unpaid ? `<label class="fld"><span>Scade il</span><input id="tx-due" type="date" value="${esc(t.due || '')}"></label>` : ''}` : ''}
     ${t.kind === 'out' && !t.og && !t.loan && !w._rec && !(ex && ex.rec) && !(ex && ex.pid) ? `<label class="check" style="margin:2px 0 10px"><input type="checkbox" id="tx-oblig" ${t.oblig ? 'checked' : ''}> 🧾 <span><b>Spesa obbligata</b> (viaggio necessario, medico, guasto…): fuori dal budget del mese, la paga prima il cuscinetto${hasPartner() ? ` · ${esc(apprName())} riceve un avviso` : ''}</span></label>` : ''}
-    ${t.kind === 'out' && !t.loan ? `<label class="check" style="margin:-4px 0 10px"><input type="checkbox" id="tx-onl" ${t.onl ? 'checked' : ''}> 🌐 <span><b>Comprato online</b> (Amazon, Shein, Temu…): conta per le sfide sugli acquisti online</span></label>` : ''}
     ${t.kind === 'out' && !t.og && !t.oblig && !w._rec && !ex ? `<label class="check" style="margin:${t.loan ? '2px' : '-4px'} 0 10px"><input type="checkbox" id="tx-loan" ${t.loan ? 'checked' : ''}> 🤝 <span><b>È un prestito</b> a una persona</span></label>${t.loan ? `<div class="row2"><label class="fld"><span>A chi</span><select id="tx-lp">${peopleL().map(x => `<option value="${esc(x.id)}" ${x.id === t.lpid ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}<option value="__new" ${t.lpid === '__new' ? 'selected' : ''}>＋ Nuova persona</option></select></label>${t.lpid === '__new' ? `<label class="fld"><span>Nome</span><input id="tx-ln" value="${esc(t.lname || '')}" placeholder="Nome" autocomplete="off"></label>` : `<label class="fld"><span>Rende entro</span><input id="tx-ldue" type="date" value="${esc(t.ldue || '')}"></label>`}</div><div class="vrule" style="margin-top:0">Esce dal 📦 Fuori budget. Se non basta, ti chiedo da dove togliere il resto.${hasPartner() ? ` ${esc(apprName())} riceve un avviso.` : ''}</div>` : ''}` : ''}
     ${t.kind === 'out' && !t.oblig && (tred > 0 || t.src === 'tredicesima') ? `<label class="check"><input type="checkbox" id="tx-tred" ${t.src === 'tredicesima' ? 'checked' : ''}> Pagata con la tredicesima (restano ${eur(tred)}) · escluso dal budget</label>` : ''}
     ${!ex && !w._fixedId && !t.og && !t.oblig && !t.loan && t.kind !== 'move' && !(t.kind === 'in' && t.cat === 'Rientro prestito') ? `<label class="check"><input type="checkbox" id="tx-rep" ${w._rep ? 'checked' : ''}> 🔁 Si ripete ogni mese in questo giorno</label>` : ''}
@@ -3226,7 +3224,7 @@ function readTx(w) {
   if (g('#tx-acc')) t.acc = g('#tx-acc').value;
   if (g('#tx-to')) t.to = g('#tx-to').value;
   if (t.kind === 'out' && (bud(picked(w, 'tx-cat') || t.cat) || {}).bills) { const p = picked(w, 'tx-paid'); if (p) t.unpaid = p === 'due' ? 1 : 0; if (g('#tx-due')) t.due = g('#tx-due').value || ''; } else t.unpaid = 0;
-  { const ob = g('#tx-oblig'); if (ob) t.oblig = ob.checked; const on = g('#tx-onl'); if (on) t.onl = on.checked ? 1 : 0; }
+  { const ob = g('#tx-oblig'); if (ob) t.oblig = ob.checked; }
   { const lo = g('#tx-loan'); if (lo) { t.loan = lo.checked; if (t.loan && !t.lpid) t.lpid = (peopleL()[0] || {}).id || '__new'; } const lp = g('#tx-lp'); if (lp) t.lpid = lp.value; const ln = g('#tx-ln'); if (ln) t.lname = ln.value; const ld = g('#tx-ldue'); if (ld) t.ldue = ld.value; }
   if (t.kind === 'out') { t.cat = picked(w, 'tx-cat') || t.cat; const tr = g('#tx-tred'); if (tr) { t.src = tr.checked ? 'tredicesima' : (t.src === 'tredicesima' ? '' : t.src); t.xb = tr.checked || (t.xb && t.src !== '' && t.src !== 'tredicesima'); } }
   if (t.kind === 'in' && !w._split) t.cat = picked(w, 'tx-icat') || t.cat;
@@ -3297,7 +3295,7 @@ async function saveTx(w, coverFrom, asOver) {
   if (planF && t.kind === 'in' && cfg().income.some(i => i.n === t.cat)) { toast(`${t.cat} è già previsto ogni mese: qui aggiungi solo entrate in più`); return; }
   if (planF && t.kind === 'in' && (cfg().yearly || []).some(y => norm(y.n) === norm(t.cat))) { toast(`La ${t.cat.toLowerCase()} è già nel piano: la cambi in Obiettivi → Entrate in arrivo ogni anno`); return; }
   const unp = t.kind === 'out' && (bud(t.cat) || {}).bills && t.unpaid ? 1 : 0;
-  const doc = {kind: t.kind, a, cat: t.kind === 'move' ? '' : t.cat, note: t.note, d: t.d, acc: t.acc, to: t.kind === 'move' ? t.to : '', xb: t.kind === 'out' ? !!t.xb : false, src: t.kind === 'out' ? t.src : '', goal: t.goal || '', over: !!asOver, rec: (ex && ex.rec) || w._rec || '', plan: planF, unpaid: unp, due: unp ? (t.due || '') : (ex && ex.due) || '', og: ogG ? ogG.id : '', sv: t.kind === 'out' && subOf(oblig ? t.oc : t.cat, t.sv) ? t.sv : '', oc: oblig ? t.oc || '' : '', onl: t.kind === 'out' && (t.onl || isOnlineNote(t.note)) ? 1 : 0};
+  const doc = {kind: t.kind, a, cat: t.kind === 'move' ? '' : t.cat, note: t.note, d: t.d, acc: t.acc, to: t.kind === 'move' ? t.to : '', xb: t.kind === 'out' ? !!t.xb : false, src: t.kind === 'out' ? t.src : '', goal: t.goal || '', over: !!asOver, rec: (ex && ex.rec) || w._rec || '', plan: planF, unpaid: unp, due: unp ? (t.due || '') : (ex && ex.due) || '', og: ogG ? ogG.id : '', sv: t.kind === 'out' && subOf(oblig ? t.oc : t.cat, t.sv) ? t.sv : '', oc: oblig ? t.oc || '' : ''};
   if (ogG) w._txid = ex ? ex.id : w._fixedId || w._txid || newId();
   if (ex && ex.pid) Object.assign(doc, {pid: ex.pid, who: ex.who || ''});
   if (w._loanPid && !ex) Object.assign(doc, {pid: w._loanPid, due: w._loanDue || ''});
@@ -7553,9 +7551,10 @@ const chAll = () => CHALLENGES.filter(ch => !ch.duo || hasPartner()).concat(chCu
 const chById = id => chAll().find(c => c.id === id) || CHALLENGES.concat(chCustom()).find(c => c.id === id);
 function chMatch(ch, t) {
   if (ch.zero) return true;
-  if (ch.onl && t.onl) return true;
+  if (ch.onl && t.onl) return true; // movimenti segnati online con la vecchia spunta
   if (ch.cats && ch.cats.length && (ch.cats.includes(t.cat) || (t.cat === 'straord' && t.oc && ch.cats.includes(t.oc)))) return true;
-  if (ch.kw && ch.kw.length) { const n = ' ' + norm(t.note).replace(/[^a-z0-9]+/g, ' ') + ' '; return ch.kw.some(k => { const w = norm(k).replace(/[^a-z0-9]+/g, ' ').trim(); return w && n.includes(' ' + w + ' '); }); }
+  // le parole chiave si cercano nella descrizione e nel nome della sottovoce (es. sottovoce «Amazon»)
+  if (ch.kw && ch.kw.length) { const sb = t.sv ? subOf(t.cat === 'straord' ? t.oc : t.cat, t.sv) : null; const n = ' ' + norm(t.note + ' ' + (sb ? sb.n : '')).replace(/[^a-z0-9]+/g, ' ') + ' '; return ch.kw.some(k => { const w = norm(k).replace(/[^a-z0-9]+/g, ' ').trim(); return w && n.includes(' ' + w + ' '); }); }
   return false;
 }
 // spese che contano per una sfida: solo uscite registrate a mano; se non è di coppia, solo quelle di chi l'ha iniziata
@@ -8451,7 +8450,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v66'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v67'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
