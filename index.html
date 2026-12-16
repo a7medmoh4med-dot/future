@@ -6844,7 +6844,7 @@ async function gsPaperJpeg(file) {
   for (const [mx, q] of [[2000, 0.85], [1700, 0.8], [1400, 0.75], [1200, 0.7]]) {
     const sc = Math.min(1, mx / Math.max(W0, H0)), cv = document.createElement('canvas'); cv.width = Math.round(W0 * sc); cv.height = Math.round(H0 * sc);
     cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); const d = cv.toDataURL('image/jpeg', q);
-    if (d.length < 1350000) return d;
+    if (d.length < 1300000) return d; // OCR.space gratuito: file fino a 1 MB
   }
   return '';
 }
@@ -8686,7 +8686,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v74'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v75'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
