@@ -6789,9 +6789,15 @@ function gsParsePaper(text, storeN, merged) {
   const push = (n, q, p, net, kg) => items.push({n, q, p: kg ? net : p, ppk: kg ? p : 0, net: r2(net), sc: 0, u: kg ? 'kg' : 'pz', chk: 0});
   // 3a. testo per righe
   const orphanP = [];
+  const used = new Set();
   rows.forEach((r, k) => {
+    if (used.has(k)) return;
     if (r.t === 'q') {
-      const net = r2(r.q * r.up), base = pend || (items.length ? items[items.length - 1].n : 'Prodotto');
+      const net = r2(r.q * r.up), nx = rows[k + 1];
+      // «3 X 1,00» seguito da «CIPOLLE … 3,00»: la quantità è del prodotto dopo (Carrefour); altrimenti di quello prima
+      if (nx && nx.t === 'n') { const pn = prices(nx); if (pn.length && Math.abs(pn[pn.length - 1] - net) < 0.015) { if (pend) items.push({n: pend, q: 1, p: 0, ppk: 0, net: 0, sc: 0, u: 'pz', chk: 1}); push(nx.n, r.q, r.up, net, r.kg); used.add(k + 1); pend = null; return; } }
+      const base = pend || (items.length ? items[items.length - 1].n : 'Prodotto');
+      if (!pend && items.length && items[items.length - 1].chk) items.pop(); // la riga prima aveva solo l'IVA: il prezzo è qui
       push(base, r.q, r.up, net, r.kg); pend = null; return;
     }
     if (r.t === 'd') { const it = items[items.length - 1]; if (it) { it.sc = r2(it.sc + r.v); it.net = r2(it.net - r.v); } return; }
@@ -6823,12 +6829,29 @@ function gsPaperPaste(sid, txt) {
   $$('#sheets .wrap').filter(x => x._gq).forEach(x => closeSheet(x));
   return openGsReceipt(s.id, r, '');
 }
+// foto ridotta (max ~1 MB) da mandare al lettore del server
+async function gsPaperJpeg(file) {
+  const im = await gsImg(file), W0 = im.naturalWidth || im.width, H0 = im.naturalHeight || im.height;
+  for (const [mx, q] of [[2000, 0.85], [1700, 0.8], [1400, 0.75], [1200, 0.7]]) {
+    const sc = Math.min(1, mx / Math.max(W0, H0)), cv = document.createElement('canvas'); cv.width = Math.round(W0 * sc); cv.height = Math.round(H0 * sc);
+    cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); const d = cv.toDataURL('image/jpeg', q);
+    if (d.length < 1350000) return d;
+  }
+  return '';
+}
+async function gsPaperServer(file) {
+  const FC = window.FutureCloud; if (!FC || !FC.invoke || !navigator.onLine) return '';
+  const img = await gsPaperJpeg(file); if (!img) return '';
+  const r = await FC.invoke('ocr', {image: img}); return (r && r.text) || '';
+}
 async function gsPaper(sid, file) {
   const s = gsStore(sid); if (!s) return;
   const f = file || await gsPickFile(true); if (!f) return;
-  toast('Leggo lo scontrino di carta… (la prima volta scarica il lettore, qualche secondo)');
-  let txt = ''; try { txt = await gsPaperText(f); } catch (e) { toast('Lettura non riuscita: serve la rete la prima volta'); return; }
-  const r = gsParsePaper(txt, s.n);
+  toast('Leggo lo scontrino…');
+  let txt = '', how = 'server';
+  try { txt = await gsPaperServer(f); } catch (e) { txt = ''; }
+  if (!txt.trim() || !gsParsePaper(txt, s.n).ok) { how = 'local'; toast('Lettore principale non disponibile: uso quello del telefono (più lento e meno preciso)'); try { txt = await gsPaperText(f); } catch (e) { toast('Lettura non riuscita: serve la rete'); return; } }
+  const r = gsParsePaper(txt, s.n); r.how = how;
   if (!r.ok) { toast('Non riesco a leggere le righe: fotografa lo scontrino steso, dritto e ben illuminato'); return; }
   $$('#sheets .wrap').filter(x => x._gq).forEach(x => closeSheet(x));
   return openGsReceipt(s.id, r, '');
@@ -6840,13 +6863,11 @@ function openGsQr(sid) {
   return openSheet(`<h3 class="sh-title">🧾 Scontrino</h3><p class="sh-sub">Leggo lo scontrino di ${esc(s.n)}: dal QR dello scontrino digitale oppure dalla foto dello scontrino di carta. Aggiorno i prezzi dei prodotti e chiudo la spesa.</p>
     <button class="btn primary" data-act="gs-qr-scan" data-id="${esc(s.id)}">📷 Fotografa il QR dello scontrino</button>
     <div class="h-label" style="margin:16px 4px 6px">Scontrino di carta (senza QR)</div>
-    <div class="card tight" style="cursor:default;padding:12px 14px">
-      <ol class="ss" style="margin:0 0 10px 18px;padding:0;line-height:1.5"><li>Fotografa lo scontrino con la <b>Fotocamera</b> dell'iPhone (steso, tutto dentro)</li><li>Apri la foto, tocca l'icona del testo in basso a destra → <b>Copia tutto</b></li><li>Torna qui e tocca «Incolla lo scontrino copiato»</li></ol>
-      <button class="btn primary" data-act="gs-paper-clip" data-id="${esc(s.id)}">📋 Incolla lo scontrino copiato</button>
-      <details style="margin-top:8px"><summary class="ss" style="cursor:pointer">Se il pulsante non incolla: incolla qui a mano</summary>
-        <textarea id="gq-t" rows="3" placeholder="Tieni premuto qui → Incolla" style="width:100%;resize:vertical;margin-top:6px"></textarea>
-        <button class="btn" data-act="gs-paper-paste" data-id="${esc(s.id)}" style="margin-top:8px">Leggi il testo incollato</button></details></div>
-    <button class="btn ghost" data-act="gs-paper-scan" data-id="${esc(s.id)}" style="margin-top:6px">Lettore interno dell'app (solo se non hai l'iPhone: sbaglia spesso)</button>
+    <button class="btn primary" data-act="gs-paper-scan" data-id="${esc(s.id)}">🧾 Fotografa lo scontrino di carta</button>
+    <p class="ss" style="margin:6px 6px 0">Steso, dritto, tutto dentro la foto, con buona luce. Leggo righe, quantità e totale; poi controlli tu.</p>
+    <details style="margin:8px 6px 0"><summary class="ss" style="cursor:pointer">Hai già il testo dello scontrino? Incollalo</summary>
+      <textarea id="gq-t" rows="3" placeholder="Tieni premuto qui → Incolla" style="width:100%;resize:vertical;margin-top:6px"></textarea>
+      <button class="btn" data-act="gs-paper-paste" data-id="${esc(s.id)}" style="margin-top:8px">Leggi il testo incollato</button></details>
     <label class="fld" style="margin-top:12px"><span>Oppure incolla il link del QR</span><input id="gq-u" placeholder="https://…" autocomplete="off" inputmode="url"></label>
     <button class="btn" data-act="gs-qr-paste" data-id="${esc(s.id)}">Leggi lo scontrino</button>
     ${s.qr && s.qr.u ? `<button class="btn ghost" data-act="gs-qr-last" data-id="${esc(s.id)}">Rileggi l’ultimo scontrino (${dm(s.qr.d || today())})</button>` : ''}`);
@@ -8640,7 +8661,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v70'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v71'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
