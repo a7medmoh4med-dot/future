@@ -6732,10 +6732,10 @@ function gsPaperPrep(im) {
   ox.fillStyle = '#fff'; ox.fillRect(0, 0, W, H); ox.translate(W / 2, H / 2); ox.rotate(-best * Math.PI / 180); ox.drawImage(cv, -W / 2, -H / 2);
   return out;
 }
-async function gsPaperText(file) {
+async function gsPaperText(file, prog) {
   const im = await gsImg(file), cv = gsPaperPrep(im), T = await loadTess();
   if (T.createWorker) {
-    const wk = await T.createWorker('ita');
+    const wk = await T.createWorker('ita', 1, {logger: m => { if (prog && m && m.status === 'recognizing text') prog(m.progress || 0); }});
     try { await wk.setParameters({tessedit_pageseg_mode: '6', preserve_interword_spaces: '1'}); const r = await wk.recognize(cv); return (r && r.data && r.data.text) || ''; }
     finally { try { await wk.terminate(); } catch (e) {} }
   }
@@ -6839,20 +6839,36 @@ async function gsPaperJpeg(file) {
   }
   return '';
 }
+// schermata di avanzamento: si vede sempre cosa sta facendo l'app
+function gsBusy(msg, pct) {
+  let o = document.getElementById('gs-busy');
+  if (msg === false) { if (o) o.remove(); return; }
+  if (!o) { o = document.createElement('div'); o.id = 'gs-busy'; o.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:24px';
+    o.innerHTML = '<div style="background:#1c1d22;border-radius:20px;padding:22px 20px;width:100%;max-width:340px;text-align:center"><div style="font-size:34px">🧾</div><div id="gs-busy-t" style="font-weight:650;margin:8px 0 12px"></div><div style="height:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden"><div id="gs-busy-b" style="height:100%;width:5%;background:#2EE59D;transition:width .3s"></div></div><div class="ss" style="margin-top:10px">Non chiudere l\u2019app</div></div>';
+    document.body.appendChild(o); }
+  o.querySelector('#gs-busy-t').textContent = msg; if (pct != null) o.querySelector('#gs-busy-b').style.width = Math.max(5, Math.min(100, pct)) + '%';
+}
+const gsTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('tempo scaduto')), ms))]);
 async function gsPaperServer(file) {
   const FC = window.FutureCloud; if (!FC || !FC.invoke || !navigator.onLine) return '';
   const img = await gsPaperJpeg(file); if (!img) return '';
-  const r = await FC.invoke('ocr', {image: img}); return (r && r.text) || '';
+  gsBusy('Invio la foto al lettore…', 25);
+  const r = await gsTimeout(FC.invoke('ocr', {image: img}), 30000); return (r && r.text) || '';
 }
 async function gsPaper(sid, file) {
   const s = gsStore(sid); if (!s) return;
   const f = file || await gsPickFile(true); if (!f) return;
-  toast('Leggo lo scontrino…');
+  gsBusy('Preparo la foto…', 10);
   let txt = '', how = 'server';
   try { txt = await gsPaperServer(f); } catch (e) { txt = ''; }
-  if (!txt.trim() || !gsParsePaper(txt, s.n).ok) { how = 'local'; toast('Lettore principale non disponibile: uso quello del telefono (più lento e meno preciso)'); try { txt = await gsPaperText(f); } catch (e) { toast('Lettura non riuscita: serve la rete'); return; } }
+  if (!txt.trim() || !gsParsePaper(txt, s.n).ok) {
+    how = 'local'; gsBusy('Leggo con il telefono… (la prima volta scarica il lettore, fino a un minuto)', 30);
+    try { txt = await gsTimeout(gsPaperText(f, p => gsBusy('Leggo con il telefono… ' + Math.round(p * 100) + '%', 30 + p * 65)), 180000); }
+    catch (e) { gsBusy(false); toast('Lettura non riuscita (' + (e.message || 'errore') + '): riprova con la rete attiva'); return; }
+  }
+  gsBusy(false);
   const r = gsParsePaper(txt, s.n); r.how = how;
-  if (!r.ok) { toast('Non riesco a leggere le righe: fotografa lo scontrino steso, dritto e ben illuminato'); return; }
+  if (!r.ok) { gsBusy(false); toast('Non riesco a leggere le righe: fotografa lo scontrino steso, dritto e ben illuminato'); return; }
   $$('#sheets .wrap').filter(x => x._gq).forEach(x => closeSheet(x));
   return openGsReceipt(s.id, r, '');
 }
@@ -6878,7 +6894,7 @@ async function gsQr(sid) {
   toast('Leggo il QR dello scontrino…');
   let codes = []; try { codes = await gsReadCodes(f, 'qr'); } catch (e) {}
   const u = (codes.find(c => /^https?:\/\//i.test(c.text)) || {}).text;
-  if (!u) { toast('In questa foto non c\u2019è un QR: per lo scontrino di carta usa «Incolla lo scontrino copiato»'); return; }
+  if (!u) return gsPaper(sid, f); // niente QR: si legge lo scontrino stampato dalla stessa foto
   return gsReceipt(sid, u);
 }
 async function gsReceipt(sid, u) {
@@ -8661,7 +8677,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v71'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v72'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
