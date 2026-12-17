@@ -6446,7 +6446,7 @@ function gsDraw(w, force) {
   body.innerHTML = `<h3 class="sh-title">🛒 Lista della spesa</h3>
     <div class="gs-grid"><div class="gs-side">
       <div class="gs-chips">${stores.map(x => { const n = gsItems(x.id).filter(i => i.st > 0).length; return `<button class="chip ${x.id === s.id ? 'on' : ''}" data-act="gs-store" data-id="${esc(x.id)}"><i class="gs-dot" style="background:${esc(x.c)}"></i>${esc(x.n)}${n ? ` <small>${n}</small>` : ''}</button>`; }).join('')}<button class="chip" data-act="gs-store-edit" data-id="">＋ Negozio</button></div>
-      <div class="gs-acts"><button class="btn mt0" data-act="gs-cards" data-id="${esc(s.id)}">💳 Carte</button><button class="btn mt0" data-act="gs-qr" data-id="${esc(s.id)}">🧾 Scontrino QR</button></div>
+      <div class="gs-acts"><button class="btn mt0" data-act="gs-cards" data-id="${esc(s.id)}">💳 Carte</button><button class="btn mt0" data-act="gs-qr" data-id="${esc(s.id)}">🧾 Scontrino</button></div>
       ${s.qr && s.qr.u ? `<div class="gs-qr"><span class="ell">🧾 Scontrino del ${dm(s.qr.d || today())} collegato</span><button class="chipbtn" data-act="gs-qr-last" data-id="${esc(s.id)}">Leggi</button></div>` : ''}
     </div><div class="gs-main">
       ${b ? `<div class="card tight gs-bud"><div class="gs-bl"><span class="m ell">${esc(b.e)} ${esc(b.n)}: restano</span><b class="num ${left < 0 ? 'r' : 'g'}">${left < 0 ? '−' + eur(-left) : eur(left)}</b></div>
@@ -6885,22 +6885,20 @@ async function gsPaper(sid, file) {
 /* ---- scontrino digitale dal QR: righe, sconti e pagamenti → prezzi aggiornati e spesa chiusa ---- */
 function openGsQr(sid) {
   const s = gsStore(sid); if (!s) return;
-  return openSheet(`<h3 class="sh-title">🧾 Scontrino</h3><p class="sh-sub">Leggo lo scontrino di ${esc(s.n)}: dal QR dello scontrino digitale oppure dalla foto dello scontrino di carta. Aggiorno i prezzi dei prodotti e chiudo la spesa.</p>
-    <button class="btn primary" data-act="gs-qr-scan" data-id="${esc(s.id)}">📷 Fotografa il QR dello scontrino</button>
-    <div class="h-label" style="margin:16px 4px 6px">Scontrino di carta (senza QR)</div>
-    <button class="btn primary" data-act="gs-paper-scan" data-id="${esc(s.id)}">🧾 Fotografa lo scontrino di carta</button>
-    <p class="ss" style="margin:6px 6px 0">Steso, dritto, tutto dentro la foto, con buona luce. Leggo righe, quantità e totale; poi controlli tu.</p>
+  return openSheet(`<h3 class="sh-title">🧾 Scontrino</h3><p class="sh-sub">Fotografa lo scontrino di ${esc(s.n)}: se ha il QR leggo quello, altrimenti leggo lo scontrino stampato. Aggiorno i prezzi dei prodotti e chiudo la spesa.</p>
+    <button class="btn primary" data-act="gs-qr-scan" data-id="${esc(s.id)}">📷 Fotografa lo scontrino</button>
+    <p class="ss" style="margin:6px 6px 0">Steso, dritto, tutto dentro la foto, con buona luce. Poi controlli tu righe e prezzi.</p>
     <details style="margin:8px 6px 0"><summary class="ss" style="cursor:pointer">Hai già il testo dello scontrino? Incollalo</summary>
       <textarea id="gq-t" rows="3" placeholder="Tieni premuto qui → Incolla" style="width:100%;resize:vertical;margin-top:6px"></textarea>
       <button class="btn" data-act="gs-paper-paste" data-id="${esc(s.id)}" style="margin-top:8px">Leggi il testo incollato</button></details>
-    <label class="fld" style="margin-top:12px"><span>Oppure incolla il link del QR</span><input id="gq-u" placeholder="https://…" autocomplete="off" inputmode="url"></label>
+    <label class="fld" style="margin-top:12px"><span>Hai il link dello scontrino digitale? Incollalo</span><input id="gq-u" placeholder="https://…" autocomplete="off" inputmode="url"></label>
     <button class="btn" data-act="gs-qr-paste" data-id="${esc(s.id)}">Leggi lo scontrino</button>
     ${s.qr && s.qr.u ? `<button class="btn ghost" data-act="gs-qr-last" data-id="${esc(s.id)}">Rileggi l’ultimo scontrino (${dm(s.qr.d || today())})</button>` : ''}`);
 }
 async function gsQr(sid) {
   const s = gsStore(sid); if (!s) return;
   const f = await gsPickFile(true); if (!f) return;
-  toast('Leggo il QR dello scontrino…');
+  toast('Leggo lo scontrino…');
   let codes = []; try { codes = await gsReadCodes(f, 'qr'); } catch (e) {}
   const u = (codes.find(c => /^https?:\/\//i.test(c.text)) || {}).text;
   if (!u) return gsPaper(sid, f); // niente QR: si legge lo scontrino stampato dalla stessa foto
@@ -8686,7 +8684,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v75'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v76'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
