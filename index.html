@@ -2673,6 +2673,7 @@ function doRender() {
   acctSync();
   maybeAsk();
   maybeCatchUp();
+  setTimeout(maybeShareSettle, 400);
   maybeClose();
   try { chTick(); } catch (e) { console.error(e); }
   $$('#sheets .wrap').forEach(w => { try { if (w._live) liveRefresh(w); else if (w._saldi) { const b = $('#saldi-body', w), h = saldiBody(); if (b && w._sh !== h) { b.innerHTML = h; w._sh = h; } } else if (w._recList || w._aus) { const ae = document.activeElement; if (!(ae && w.contains(ae) && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName))) (w._recList ? drawRecList : drawAccUses)(w); } } catch (e) { console.error(e); } });
@@ -3556,6 +3557,28 @@ function missingRecs() {
     out.push({r, m});
   }
   return out;
+}
+// anticipi della quota personale: appena in questo mese le spettano altri soldi (es. la parte della tredicesima),
+// l'anticipo già dato si scala subito; al mese dopo passa solo quello che avanza
+let shareSettling = false;
+async function maybeShareSettle() {
+  if (shareSettling || S.preview || !S.canWrite || S.mode === 'loading' || !shareB()) return;
+  if (B.kind === 'db' && (!S.txReady || !S.real.config)) return;
+  const ym = curYM(), b = catStats(ym).find(x => isShareK(x.k)); if (!b || b.left < 0.005) return;
+  const adv = TX().filter(t => t.kind === 'out' && isShareK(t.cat) && !t.xb && !t.plan && t.qd && t.qd > ym && t.d.slice(0, 7) <= ym).sort((p, q) => p.d.localeCompare(q.d) || p.ts - q.ts);
+  if (!adv.length) return;
+  shareSettling = true;
+  try {
+    let left = r2(b.left), used = 0;
+    for (const t of adv) {
+      if (left < 0.005) break;
+      const x = r2(Math.min(left, t.a)), mn = MONTHS[+ym.slice(5) - 1].toLowerCase();
+      if (x >= t.a - 0.005) await put('tx', t.id, Object.assign(stripId(t), {qd: ym, note: `${t.note || 'Anticipo'} · scalato a ${mn}`}));
+      else { await put('tx', t.id, Object.assign(stripId(t), {a: r2(t.a - x)})); await addTx({kind: 'out', a: x, cat: t.cat, note: `Anticipo scalato a ${mn}`, d: t.d, acc: t.acc, qd: ym}); }
+      left = r2(left - x); used = r2(used + x);
+    }
+    if (used > 0.005) { toast(`Anticipo di ${eur(used)} scalato subito: a ${shareN()} restano ${eur(Math.max(0, left))} questo mese`); render(); }
+  } finally { shareSettling = false; }
 }
 function maybeCatchUp() {
   if (S.catchChecked || S.preview || !S.canWrite || S.mode === 'loading' || $('#intro')) return;
@@ -8693,7 +8716,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v78'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v79'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
