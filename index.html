@@ -1224,6 +1224,8 @@ const shareN = () => String((cfg().share || {}).n || (shareB() || {}).n || 'Quot
 const shareXp = () => { const x = (cfg().share || {}).x; return x !== undefined && x !== '' && isFinite(+x) ? Math.max(0, Math.min(100, +x)) : 10; };
 const shareX = () => shareXp() / 100;
 const shareFp = () => +((shareB() || {}).pct) || 0;
+// entrata annuale (13ª, 14ª): entra lorda, poi la quota sulle extra va a chi spetta; per il piano conta il netto
+const yNet = a => r2((+a || 0) * (shareB() ? 1 - shareX() : 1));
 // spese fatte per chi ha la quota: si scalano dalla prossima quota non ancora versata
 const isShareK = k => !!shareB() && k === shareB().k;
 const shareRec = () => shareB() ? recs().find(r => r.pct && r.cat === shareB().k) : null;
@@ -1313,7 +1315,7 @@ function debtSchedule(extraAvz = 0, extraPool = 0, flows = null) {
   if (flows) for (const [k, v] of Object.entries(flows)) fl[k] = r2((+fl[k] || 0) + (+v || 0));
   const cur = curYM(), avz = avgAvz() + extraAvz, p0 = r2(poolNow().tot + extraPool);
   const got = new Set(TX().filter(t => t.kind === 'in' && !t.plan).map(t => norm(t.cat) + '|' + t.d.slice(0, 7)));
-  const yC = {}, yAt = k => (k in yC ? yC[k] : (yC[k] = (cfg().yearly || []).filter(y => { const ym = addMonths(cur, k); return y.mm === ym.slice(5) && !got.has(norm(y.n) + '|' + ym); }).reduce((t, y) => t + (+y.a || 0), 0) + (+fl[k] || 0)));
+  const yC = {}, yAt = k => (k in yC ? yC[k] : (yC[k] = (cfg().yearly || []).filter(y => { const ym = addMonths(cur, k); return y.mm === ym.slice(5) && !got.has(norm(y.n) + '|' + ym); }).reduce((t, y) => t + yNet(y.a), 0) + (+fl[k] || 0)));
   const kOf = ym => { let n = 0, m = cur; while (m < ym && n < 400) { m = addMonths(m, 1); n++; } return n; };
   const L = cfg().goals.filter(g => g.type === 'debt' && debtCur(g) > 0).map((g, i) => ({g, i, r: debtCur(g), rate: rateOf(g) / 1200, rata: +g.rata || 0, rb: +g.rataB > 0 ? +g.rataB : (+g.rata || 0), pers: g.kind === 'person', hard: g.kind === 'person' && !!g.plan, dym: g.plan ? g.plan.slice(0, 7) : '', done: false}));
   const hardL = L.filter(x => x.hard);
@@ -1461,7 +1463,7 @@ function planAlertsHTML() {
 function saveSeen(map) { S.seenPending = false; saveStateField({seenPlan: map}); }
 function openYearly() {
   const L = (cfg().yearly || []).concat([{n: '', a: '', mm: '12'}]);
-  const w = openSheet(`<h3 class="sh-title">📅 Entrate in arrivo ogni anno</h3><p class="sh-sub">Contano nei piani dei debiti: finché ci sono debiti vanno lì, poi al fondo casa. Scrivi la cifra che resta davvero (per esempio, tolti i voli o la quota di ${esc(shareN())}).</p>
+  const w = openSheet(`<h3 class="sh-title">📅 Entrate in arrivo ogni anno</h3><p class="sh-sub">Contano nei piani dei debiti: finché ci sono debiti vanno lì, poi al fondo casa. Scrivi la cifra intera che entra (quella in busta paga)${shareB() && shareXp() > 0 ? `: la quota di ${esc(shareN())} (${pctTxt(shareXp())}) la tolgo io dopo, quando arriva` : ''}. Se una parte ha già un uso fisso (per esempio i voli), toglila tu.</p>
     ${L.map(y => `<div data-yrow style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px;margin-top:8px"><input data-yn placeholder="Nome" value="${esc(y.n)}"><input data-ya inputmode="decimal" placeholder="€" value="${y.a ? String(y.a).replace('.', ',') : ''}"><select data-ym>${MONTHS.map((m, i) => `<option value="${pad(i + 1)}" ${pad(i + 1) === y.mm ? 'selected' : ''}>${m}</option>`).join('')}</select></div>`).join('')}
     <button class="btn primary" style="margin-top:14px" data-act="yearly-save">Salva</button>`);
 }
@@ -2286,7 +2288,7 @@ function yearlyDue(ym) {
   if (ym !== curYM()) return [];
   return (cfg().yearly || []).filter(y => y.mm === ym.slice(5) && +y.a > 0 && !TX().some(t => t.kind === 'in' && !t.plan && t.d.slice(0, 7) === ym && norm(t.cat) === norm(y.n)));
 }
-const yearlyRowHTML = (y, short) => `<div class="txr" data-act="yearly-got" data-n="${esc(y.n)}"><div class="bico" style="--c:#2EE59D">🎁</div><div style="min-width:0"><div class="t1">${esc(y.n)}</div><div class="t2">${MONTHS[+y.mm - 1].toLowerCase()} · tocca quando arriva</div></div><div class="amt num g">+${short ? eur0(y.a) : eur(y.a)}</div></div>`;
+const yearlyRowHTML = (y, short) => `<div class="txr" data-act="yearly-got" data-n="${esc(y.n)}"><div class="bico" style="--c:#2EE59D">🎁</div><div style="min-width:0"><div class="t1">${esc(y.n)}</div><div class="t2">${shareB() && shareXp() > 0 ? `poi ${pctTxt(shareXp())} a ${esc(shareN())}` : MONTHS[+y.mm - 1].toLowerCase() + ' · tocca quando arriva'}</div></div><div class="amt num g">+${short ? eur0(y.a) : eur(y.a)}</div></div>`;
 function recHomeHTML(onlyLater) {
   const ym = curYM();
   const due = onlyLater ? [] : recs().filter(r => r.var && recState(r, ym) === 'due');
@@ -5295,7 +5297,7 @@ function longRun(o) {
   const gm = 'gm' in o ? o.gm : activeMort();
   const fam = gm ? (o.f || gm.sid || 'watch') : 'watch', sp = gm ? mSP(gm, o.sp) : {}, hz = o.hz || addMonths(cur, 120);
   if (gm && fam === 'early' && o.s === undefined) { const r = mEarly(o, gm, sp, hz); if (def) lrMemo = {seq: renderSeq, v: r}; return r; }
-  const yAt = m => (cfg().yearly || []).filter(y => y.mm === m.slice(5)).reduce((t, y) => t + (+y.a || 0), 0);
+  const yAt = m => (cfg().yearly || []).filter(y => y.mm === m.slice(5)).reduce((t, y) => t + yNet(y.a), 0);
   // la rata di un debito torna disponibile solo finché il suo pagamento ricorrente c'è ancora (dopo, è già nel salvadanaio)
   const ratesAt = m => r2(live.reduce((t, x) => { const r = x.recId ? recs().find(q => q.id === x.recId) : null; return t + (r && !recActive(r, m) ? 0 : (+x.rata || 0)); }, 0));
   const i = gm ? mI(gm) : 0, base = gm ? mBase(gm) : null, ms = gm ? mState(gm, cur) : null, s = fam === 'early' ? Math.max(0, Math.min(1, +o.s || 0)) : 0;
@@ -8691,7 +8693,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v77'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v78'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
