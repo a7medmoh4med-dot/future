@@ -2575,7 +2575,11 @@ function bilHTML() {
   </div></div>`;
 }
 function goalsHTML() {
-  const goals = debtsInOrder().concat(cfg().goals.filter(g => g.type !== 'debt').sort((a, b) => (isMort(b) ? 1 : 0) - (isMort(a) ? 1 : 0)));
+  // i debiti chiusi escono dall'elenco e dall'ordine di attacco: restano nello storico in fondo
+  const allG = debtsInOrder().concat(cfg().goals.filter(g => g.type !== 'debt').sort((a, b) => (isMort(b) ? 1 : 0) - (isMort(a) ? 1 : 0)));
+  const closedD = allG.filter(g => g.type === 'debt' && !isMort(g) && goalInfo(g).done), goals = allG.filter(g => !closedD.includes(g));
+  const lastPay = g => TX().filter(t => t.goal === g.id && t.kind === 'out').reduce((m, t) => t.d > m ? t.d : m, '');
+  const closedHTML = closedD.length ? `<details class="card" style="--i:9"><summary class="h-label" style="cursor:pointer;list-style:none">🗂️ Debiti chiusi · ${closedD.length} ›</summary>${closedD.map(g => { const gi = goalInfo(g), lp = lastPay(g); return `<div class="txr" data-act="goal-edit" data-id="${g.id}"><div class="bico" style="--c:#2EE59D">✓</div><div style="min-width:0"><div class="t1">${esc(g.kind === 'person' ? g.n.replace(/^Debito con /, '') : g.n)}</div><div class="t2">${lp ? 'ultimo pagamento ' + dateShort(lp) : 'chiuso'}${gi.paid > 0.005 ? ' · pagati ' + eurR(gi.paid) : ''}</div></div><div class="amt num g">chiuso</div></div>`; }).join('')}</details>` : '';
   const steps = goals.filter(g => !isMort(g) || (g.sid && g.sid !== 'watch' && mState(g, curYM()).res > 0.005)).map((g, i) => {
     if (isMort(g)) return `<div class="step"><div class="dot">${i + 1}</div><div class="sl">${esc(g.n)} · ${esc(mTitle(g.sid, mSP(g)))}</div><div class="sd num">${mStepWhen(g)}</div></div>`;
     const gi = goalInfo(g);
@@ -2618,6 +2622,7 @@ function goalsHTML() {
     <div class="row2" style="margin-top:6px"><button class="btn" data-act="cushion">Usa o ricarica</button><button class="btn" data-act="close-open" data-m="${addMonths(curYM(), -1)}">Chiusura mese</button></div></div>`;
   return `<div class="grid2b">` + cushionCard + `<div class="card" style="--i:0"><div class="h-label">Ordine di attacco</div><p class="muted" style="font-size:13px;margin:6px 0 6px">I debiti nell\u2019ordine in cui li saldi, come li calcola il piano. ${activeMort() ? 'Chiusi i debiti, il risparmio va al mutuo e al fondo casa secondo la strada scelta.' : 'Chiusi i debiti parte il versamento al fondo casa.'}</p><div class="steps">${steps}</div></div></div>
     <div class="grid2b gcards">${cards}</div>
+    ${closedHTML}
     <div class="card goal"><div class="top"><div><div class="gt">📅 Entrate in arrivo ogni anno</div><div class="gs">Contano nei piani dei debiti: finché ci sono debiti vanno lì, poi al fondo casa</div></div></div>
       ${(cfg().yearly || []).map(y => `<div class="pr" style="display:flex;justify-content:space-between;font-size:14px;padding:5px 0"><span>${esc(y.n)} · ${MONTHS[+y.mm - 1].toLowerCase()}</span><b class="num">${eur0(y.a)}</b></div>`).join('') || '<p class="muted">Nessuna</p>'}
       <button class="btn" style="margin-top:8px" data-act="yearly-edit">Modifica</button></div>
@@ -8728,7 +8733,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v80'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v81'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
