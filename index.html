@@ -2238,6 +2238,9 @@ function todoHTML() {
   }
   { const U = svTodo(); if (U.length) add(65, '🏷️', '#B57CFF', `${U.length === 1 ? '1 spesa' : U.length + ' spese'} senza sottovoce`, U.slice(0, 3).map(t => esc(t.note || catName(t))).join(' · ') + (U.length > 3 ? ' …' : ''), `<button class="btn sm primary" data-act="sv-classify">Classifica</button>`); }
   for (const t of TX().filter(t => t.kind === 'in' && t.todo)) add(60, '💸', '#2EE59D', esc(t.note || t.cat), `${eur(t.a)} da destinare · ancora sul ${esc(t.acc)}`, `<button class="btn sm primary" data-act="extra-dest" data-id="${t.id}">Destina</button>`);
+  // quota personale: soldi che le spettano ancora questo mese (es. la parte della tredicesima arrivata dopo la quota)
+  { const sb = shareB(), sr = shareRec(), sc = sb && catStats(ym).find(x => isShareK(x.k));
+    if (sb && sc && sc.left > 0.995 && !(sr && recState(sr, ym) === 'due')) add(58, '💜', '#B57CFF', `Da dare a ${esc(shareN())}: ${eur(sc.left)}`, 'le spettano ancora questo mese (entrate arrivate dopo la quota, anticipi già scalati)', `<button class="btn sm primary" data-act="share-give" data-a="${sc.left}">Dati</button><button class="btn sm ghost" data-act="cat-info" data-k="${esc(sb.k)}" aria-label="Dettagli">›</button>`); }
   const ov = catStats(ym).filter(b => !b.auto && b.left < -0.005);
   const cseen = ((S.real.state || {}).cushSeen) || {}, mtot = monthShort().tot, bannerOn = mtot > 0.5 && !(cseen.ym === ym && cseen.a >= mtot - 0.5);
   if (ov.length && !bannerOn) add(70, '⚠️', '#FF6B5E', 'Budget sforato', `${ov.map(b => esc(b.n)).join(', ')} · −${eur(ov.reduce((a, b) => a - b.left, 0))}`, `<button class="btn sm" data-act="shift">Copri</button>`);
@@ -2288,16 +2291,22 @@ function yearlyDue(ym) {
   if (ym !== curYM()) return [];
   return (cfg().yearly || []).filter(y => y.mm === ym.slice(5) && +y.a > 0 && !TX().some(t => t.kind === 'in' && !t.plan && t.d.slice(0, 7) === ym && norm(t.cat) === norm(y.n)));
 }
+// quanto spetta ancora alla quota personale questo mese (0 se niente, o se la quota è ancora da fare)
+function shareDueNow() {
+  const sb = shareB(), sr = shareRec(), ym = curYM(); if (!sb || (sr && recState(sr, ym) === 'due')) return 0;
+  const sc = catStats(ym).find(x => isShareK(x.k)); return sc && sc.left > 0.995 ? r2(sc.left) : 0;
+}
+const shareDueRowHTML = a => `<div class="txr" data-act="share-give" data-a="${a}"><div class="bico" style="--c:#B57CFF">💜</div><div style="min-width:0"><div class="t1">Da dare a ${esc(shareN())}</div><div class="t2">tocca quando li dai</div></div><div class="amt num o">−${eur(a)}</div></div>`;
 const yearlyRowHTML = (y, short) => `<div class="txr" data-act="yearly-got" data-n="${esc(y.n)}"><div class="bico" style="--c:#2EE59D">🎁</div><div style="min-width:0"><div class="t1">${esc(y.n)}</div><div class="t2">${shareB() && shareXp() > 0 ? `poi ${pctTxt(shareXp())} a ${esc(shareN())}` : MONTHS[+y.mm - 1].toLowerCase() + ' · tocca quando arriva'}</div></div><div class="amt num g">+${short ? eur0(y.a) : eur(y.a)}</div></div>`;
 function recHomeHTML(onlyLater) {
   const ym = curYM();
   const due = onlyLater ? [] : recs().filter(r => r.var && recState(r, ym) === 'due');
-  const later = recs().filter(r => recState(r, ym) === 'later').sort((a, b) => recDay(a, ym) - recDay(b, ym)), yd = yearlyDue(ym);
+  const later = recs().filter(r => recState(r, ym) === 'later').sort((a, b) => recDay(a, ym) - recDay(b, ym)), yd = yearlyDue(ym), sd = onlyLater ? shareDueNow() : 0;
   let h = '';
   if (due.length) h += `<div class="sec-title">Da confermare <small>${due.length}</small></div><div class="card tight">` + due.map(r => `<div class="wait"><div class="bico" style="--c:#FFB547">🔔</div><div style="min-width:0"><div class="t1" style="font-weight:650">${esc(r.n)}</div><div class="tm">Previsto ${eur(recAmount(r))} · il ${recDay(r, ym)}</div></div><div class="acts"><button class="btn sm primary" data-act="rec-confirm" data-id="${esc(r.id)}">Registra</button><button class="btn sm ghost" data-act="rec-skip" data-id="${esc(r.id)}" aria-label="Salta questo mese">✕</button></div></div>`).join('<div style="height:10px"></div>') + '</div>';
-  if (later.length || yd.length) {
-    const tot = r2(later.reduce((s, r) => s + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0) + yd.reduce((a, y) => a + (+y.a || 0), 0));
-    h += `<div class="sec-title">In arrivo questo mese <small>netto ${tot >= 0 ? '+' : '−'}${eur(Math.abs(tot))}</small></div><div class="card tight">` + yd.map(y => yearlyRowHTML(y)).join('') + later.map(r => `<div class="txr" data-act="rec-tap" data-id="${esc(r.id)}"><div class="bico" style="--c:${recColor(r)}">${esc(recIcon(r))}</div><div style="min-width:0"><div class="t1">${esc(r.n)}</div><div class="t2">${dateShort(recDate(r, ym))} · ${recTag(r)}</div></div><div class="amt num ${r.kind === 'in' ? 'g' : r.kind === 'out' ? 'o' : 'v'}">${r.kind === 'in' ? '+' : r.kind === 'out' ? '−' : ''}${eur(recAmount(r))}</div></div>`).join('') + '</div>';
+  if (later.length || yd.length || sd) {
+    const tot = r2(later.reduce((s, r) => s + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0) + yd.reduce((a, y) => a + (+y.a || 0), 0) - sd);
+    h += `<div class="sec-title">In arrivo questo mese <small>netto ${tot >= 0 ? '+' : '−'}${eur(Math.abs(tot))}</small></div><div class="card tight">` + yd.map(y => yearlyRowHTML(y)).join('') + (sd ? shareDueRowHTML(sd) : '') + later.map(r => `<div class="txr" data-act="rec-tap" data-id="${esc(r.id)}"><div class="bico" style="--c:${recColor(r)}">${esc(recIcon(r))}</div><div style="min-width:0"><div class="t1">${esc(r.n)}</div><div class="t2">${dateShort(recDate(r, ym))} · ${recTag(r)}</div></div><div class="amt num ${r.kind === 'in' ? 'g' : r.kind === 'out' ? 'o' : 'v'}">${r.kind === 'in' ? '+' : r.kind === 'out' ? '−' : ''}${eur(recAmount(r))}</div></div>`).join('') + '</div>';
   }
   return h;
 }
@@ -2439,16 +2448,16 @@ function txTopHTML(ym) {
   const inn = mt.filter(t => t.kind === 'in').reduce((a, t) => a + t.a, 0), out = mt.filter(t => t.kind === 'out').reduce((a, t) => a + t.a, 0);
   let h = `<div class="card txsum" data-act="saldi" style="--i:0">${cell('Entrate', '+' + eur0(inn), 'g')}${cell('Uscite', '−' + eur0(out), 'o')}${cell('Conto', eur0(balance(mainAcc())))}<span class="chev">›</span></div>`;
   if (ym === curYM()) {
-    const later = recs().filter(r => recState(r, ym) === 'later'), yd = yearlyDue(ym);
-    if (later.length || yd.length) { const tot = r2(later.reduce((v, r) => v + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0) + yd.reduce((a, y) => a + (+y.a || 0), 0)); h += `<div class="card txline" data-act="in-arrivo" style="--i:1"><span>🔜 In arrivo</span><small>${later.length + yd.length} · netto ${tot >= 0 ? '+' : '−'}${eur0(Math.abs(tot))} ›</small></div>`; }
+    const later = recs().filter(r => recState(r, ym) === 'later'), yd = yearlyDue(ym), sd = shareDueNow();
+    if (later.length || yd.length || sd) { const tot = r2(later.reduce((v, r) => v + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0) + yd.reduce((a, y) => a + (+y.a || 0), 0) - sd); h += `<div class="card txline" data-act="in-arrivo" style="--i:1"><span>🔜 In arrivo</span><small>${later.length + yd.length + (sd ? 1 : 0)} · netto ${tot >= 0 ? '+' : '−'}${eur0(Math.abs(tot))} ›</small></div>`; }
   }
   return h;
 }
 function openInArrivo() {
-  const ym = curYM(), later = recs().filter(r => recState(r, ym) === 'later').sort((a, b) => recDay(a, ym) - recDay(b, ym)), yd = yearlyDue(ym);
-  const tot = r2(later.reduce((v, r) => v + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0) + yd.reduce((a, y) => a + (+y.a || 0), 0));
+  const ym = curYM(), later = recs().filter(r => recState(r, ym) === 'later').sort((a, b) => recDay(a, ym) - recDay(b, ym)), yd = yearlyDue(ym), sd = shareDueNow();
+  const tot = r2(later.reduce((v, r) => v + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0) + yd.reduce((a, y) => a + (+y.a || 0), 0) - sd);
   openSheet(`<h3 class="sh-title">In arrivo questo mese</h3><p class="sh-sub">Netto ${tot >= 0 ? '+' : '−'}${eur(Math.abs(tot))}. Tocca una voce se l’hai già pagata o è già arrivata.</p><div class="card tight">`
-    + yd.map(y => yearlyRowHTML(y)).join('') + (later.map(r => `<div class="txr" data-act="rec-tap" data-id="${esc(r.id)}" data-from="menu"><div class="bico" style="--c:${recColor(r)}">${esc(recIcon(r))}</div><div style="min-width:0"><div class="t1">${esc(r.n)}</div><div class="t2">${dm(recDate(r, ym))} · ${recTag(r)}</div></div><div class="amt num ${r.kind === 'in' ? 'g' : r.kind === 'out' ? 'o' : 'v'}">${r.kind === 'in' ? '+' : r.kind === 'out' ? '−' : ''}${eur(recAmount(r))}</div></div>`).join('') || (yd.length ? '' : '<div class="muted" style="padding:10px">Niente in arrivo.</div>')) + '</div>');
+    + yd.map(y => yearlyRowHTML(y)).join('') + (sd ? shareDueRowHTML(sd) : '') + (later.map(r => `<div class="txr" data-act="rec-tap" data-id="${esc(r.id)}" data-from="menu"><div class="bico" style="--c:${recColor(r)}">${esc(recIcon(r))}</div><div style="min-width:0"><div class="t1">${esc(r.n)}</div><div class="t2">${dm(recDate(r, ym))} · ${recTag(r)}</div></div><div class="amt num ${r.kind === 'in' ? 'g' : r.kind === 'out' ? 'o' : 'v'}">${r.kind === 'in' ? '+' : r.kind === 'out' ? '−' : ''}${eur(recAmount(r))}</div></div>`).join('') || (yd.length || sd ? '' : '<div class="muted" style="padding:10px">Niente in arrivo.</div>')) + '</div>');
 }
 function openFutRecs() {
   const ym = S.ym, mn = MONTHS[+ym.slice(5) - 1].toLowerCase(), L = recs().filter(r => recOnAt(r, ym)).sort((a, b) => recDay(a, ym) - recDay(b, ym));
@@ -4790,6 +4799,9 @@ const ACT = {
   'sv-classify-save': async el => { const w = el.closest('.wrap'); let n = 0; for (const s of $$('[data-ci]', w)) { const t = w._L[+s.dataset.ci]; if (t && s.value && s.value !== '__new' && s.value !== t.sv) { await put('tx', t.id, Object.assign(stripId(t), {sv: s.value})); n++; } } closeSheet(w); toast(n ? (n === 1 ? '1 spesa classificata ✓' : `${n} spese classificate ✓`) : 'Niente da cambiare'); render(); },
   'annual-info': () => openAnnualInfo(),
   'bil-voci': () => { const e = $('.bil-voci'); if (e) e.scrollIntoView({behavior: 'smooth', block: 'start'}); },
+  'share-give': async el => { const sb = shareB(); if (!sb || !canWriteNow()) return; const a = r2(+el.dataset.a || 0); if (!(a > 0)) return;
+    if (!(await confirmSheet(`Hai dato ${eur(a)} a ${shareN()}?`, `Registro un\u2019uscita di ${eur(a)} dal ${mainAcc()} nella voce ${sb.n}: è quello che le spetta ancora questo mese.`, 'Sì, registra'))) return;
+    await addTx({kind: 'out', a, cat: sb.k, sv: (sb.subs || []).some(x => x.id === 'quota') ? 'quota' : '', note: `Quota ${shareN()} · resto del mese`, d: today(), acc: mainAcc()}); toast(`Registrato ✓ ${eur(a)} a ${shareN()}`); S.anim = true; render(); },
   'share-adv': async el => {
     const ym = curYM(), b = catStats(ym).find(x => isShareK(x.k)), r = shareRec(); if (!b || !r || b.left > -0.005) return;
     const over = r2(-b.left), nx = addMonths(ym, 1), nm = MONTHS[+nx.slice(5) - 1].toLowerCase(), q = D().tx.find(t => t.id === recDocId(r, ym));
@@ -8716,7 +8728,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v79'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v80'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
