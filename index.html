@@ -2281,15 +2281,21 @@ function extraTodoHTML() {
   if (!L.length) return '';
   return `<div class="sec-title">Entrate extra da destinare <small>${eur(L.reduce((s, t) => s + t.a, 0))}</small></div><div class="card tight">` + L.map(t => `<div class="wait"><div class="bico" style="--c:#2EE59D">💸</div><div style="min-width:0"><div class="t1" style="font-weight:650">${esc(t.note || t.cat)} · <span class="num">${eur(t.a)}</span></div><div class="tm" style="color:var(--muted)">${dateShort(t.d)} · ancora sul ${esc(t.acc)}</div></div><div class="acts"><button class="btn sm primary" data-act="extra-dest" data-id="${t.id}">Destina</button></div></div>`).join('<div style="height:10px"></div>') + '</div>';
 }
+// entrate annuali (13ª, 14ª…) attese nel mese e non ancora registrate: compaiono «in arrivo» come le ricorrenti
+function yearlyDue(ym) {
+  if (ym !== curYM()) return [];
+  return (cfg().yearly || []).filter(y => y.mm === ym.slice(5) && +y.a > 0 && !TX().some(t => t.kind === 'in' && !t.plan && t.d.slice(0, 7) === ym && norm(t.cat) === norm(y.n)));
+}
+const yearlyRowHTML = (y, short) => `<div class="txr" data-act="yearly-got" data-n="${esc(y.n)}"><div class="bico" style="--c:#2EE59D">🎁</div><div style="min-width:0"><div class="t1">${esc(y.n)}</div><div class="t2">${MONTHS[+y.mm - 1].toLowerCase()} · tocca quando arriva</div></div><div class="amt num g">+${short ? eur0(y.a) : eur(y.a)}</div></div>`;
 function recHomeHTML(onlyLater) {
   const ym = curYM();
   const due = onlyLater ? [] : recs().filter(r => r.var && recState(r, ym) === 'due');
-  const later = recs().filter(r => recState(r, ym) === 'later').sort((a, b) => recDay(a, ym) - recDay(b, ym));
+  const later = recs().filter(r => recState(r, ym) === 'later').sort((a, b) => recDay(a, ym) - recDay(b, ym)), yd = yearlyDue(ym);
   let h = '';
   if (due.length) h += `<div class="sec-title">Da confermare <small>${due.length}</small></div><div class="card tight">` + due.map(r => `<div class="wait"><div class="bico" style="--c:#FFB547">🔔</div><div style="min-width:0"><div class="t1" style="font-weight:650">${esc(r.n)}</div><div class="tm">Previsto ${eur(recAmount(r))} · il ${recDay(r, ym)}</div></div><div class="acts"><button class="btn sm primary" data-act="rec-confirm" data-id="${esc(r.id)}">Registra</button><button class="btn sm ghost" data-act="rec-skip" data-id="${esc(r.id)}" aria-label="Salta questo mese">✕</button></div></div>`).join('<div style="height:10px"></div>') + '</div>';
-  if (later.length) {
-    const tot = r2(later.reduce((s, r) => s + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0));
-    h += `<div class="sec-title">In arrivo questo mese <small>netto ${tot >= 0 ? '+' : '−'}${eur(Math.abs(tot))}</small></div><div class="card tight">` + later.map(r => `<div class="txr" data-act="rec-tap" data-id="${esc(r.id)}"><div class="bico" style="--c:${recColor(r)}">${esc(recIcon(r))}</div><div style="min-width:0"><div class="t1">${esc(r.n)}</div><div class="t2">${dateShort(recDate(r, ym))} · ${recTag(r)}</div></div><div class="amt num ${r.kind === 'in' ? 'g' : r.kind === 'out' ? 'o' : 'v'}">${r.kind === 'in' ? '+' : r.kind === 'out' ? '−' : ''}${eur(recAmount(r))}</div></div>`).join('') + '</div>';
+  if (later.length || yd.length) {
+    const tot = r2(later.reduce((s, r) => s + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0) + yd.reduce((a, y) => a + (+y.a || 0), 0));
+    h += `<div class="sec-title">In arrivo questo mese <small>netto ${tot >= 0 ? '+' : '−'}${eur(Math.abs(tot))}</small></div><div class="card tight">` + yd.map(y => yearlyRowHTML(y)).join('') + later.map(r => `<div class="txr" data-act="rec-tap" data-id="${esc(r.id)}"><div class="bico" style="--c:${recColor(r)}">${esc(recIcon(r))}</div><div style="min-width:0"><div class="t1">${esc(r.n)}</div><div class="t2">${dateShort(recDate(r, ym))} · ${recTag(r)}</div></div><div class="amt num ${r.kind === 'in' ? 'g' : r.kind === 'out' ? 'o' : 'v'}">${r.kind === 'in' ? '+' : r.kind === 'out' ? '−' : ''}${eur(recAmount(r))}</div></div>`).join('') + '</div>';
   }
   return h;
 }
@@ -2431,16 +2437,16 @@ function txTopHTML(ym) {
   const inn = mt.filter(t => t.kind === 'in').reduce((a, t) => a + t.a, 0), out = mt.filter(t => t.kind === 'out').reduce((a, t) => a + t.a, 0);
   let h = `<div class="card txsum" data-act="saldi" style="--i:0">${cell('Entrate', '+' + eur0(inn), 'g')}${cell('Uscite', '−' + eur0(out), 'o')}${cell('Conto', eur0(balance(mainAcc())))}<span class="chev">›</span></div>`;
   if (ym === curYM()) {
-    const later = recs().filter(r => recState(r, ym) === 'later');
-    if (later.length) { const tot = r2(later.reduce((v, r) => v + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0)); h += `<div class="card txline" data-act="in-arrivo" style="--i:1"><span>🔜 In arrivo</span><small>${later.length} · netto ${tot >= 0 ? '+' : '−'}${eur0(Math.abs(tot))} ›</small></div>`; }
+    const later = recs().filter(r => recState(r, ym) === 'later'), yd = yearlyDue(ym);
+    if (later.length || yd.length) { const tot = r2(later.reduce((v, r) => v + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0) + yd.reduce((a, y) => a + (+y.a || 0), 0)); h += `<div class="card txline" data-act="in-arrivo" style="--i:1"><span>🔜 In arrivo</span><small>${later.length + yd.length} · netto ${tot >= 0 ? '+' : '−'}${eur0(Math.abs(tot))} ›</small></div>`; }
   }
   return h;
 }
 function openInArrivo() {
-  const ym = curYM(), later = recs().filter(r => recState(r, ym) === 'later').sort((a, b) => recDay(a, ym) - recDay(b, ym));
-  const tot = r2(later.reduce((v, r) => v + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0));
+  const ym = curYM(), later = recs().filter(r => recState(r, ym) === 'later').sort((a, b) => recDay(a, ym) - recDay(b, ym)), yd = yearlyDue(ym);
+  const tot = r2(later.reduce((v, r) => v + (r.kind === 'in' ? 1 : r.kind === 'out' ? -1 : 0) * recAmount(r), 0) + yd.reduce((a, y) => a + (+y.a || 0), 0));
   openSheet(`<h3 class="sh-title">In arrivo questo mese</h3><p class="sh-sub">Netto ${tot >= 0 ? '+' : '−'}${eur(Math.abs(tot))}. Tocca una voce se l’hai già pagata o è già arrivata.</p><div class="card tight">`
-    + (later.map(r => `<div class="txr" data-act="rec-tap" data-id="${esc(r.id)}" data-from="menu"><div class="bico" style="--c:${recColor(r)}">${esc(recIcon(r))}</div><div style="min-width:0"><div class="t1">${esc(r.n)}</div><div class="t2">${dm(recDate(r, ym))} · ${recTag(r)}</div></div><div class="amt num ${r.kind === 'in' ? 'g' : r.kind === 'out' ? 'o' : 'v'}">${r.kind === 'in' ? '+' : r.kind === 'out' ? '−' : ''}${eur(recAmount(r))}</div></div>`).join('') || '<div class="muted" style="padding:10px">Niente in arrivo.</div>') + '</div>');
+    + yd.map(y => yearlyRowHTML(y)).join('') + (later.map(r => `<div class="txr" data-act="rec-tap" data-id="${esc(r.id)}" data-from="menu"><div class="bico" style="--c:${recColor(r)}">${esc(recIcon(r))}</div><div style="min-width:0"><div class="t1">${esc(r.n)}</div><div class="t2">${dm(recDate(r, ym))} · ${recTag(r)}</div></div><div class="amt num ${r.kind === 'in' ? 'g' : r.kind === 'out' ? 'o' : 'v'}">${r.kind === 'in' ? '+' : r.kind === 'out' ? '−' : ''}${eur(recAmount(r))}</div></div>`).join('') || (yd.length ? '' : '<div class="muted" style="padding:10px">Niente in arrivo.</div>')) + '</div>');
 }
 function openFutRecs() {
   const ym = S.ym, mn = MONTHS[+ym.slice(5) - 1].toLowerCase(), L = recs().filter(r => recOnAt(r, ym)).sort((a, b) => recDay(a, ym) - recDay(b, ym));
@@ -4821,6 +4827,7 @@ const ACT = {
   'intro-replay': () => { closeAll(); setTimeout(() => openIntro(false), 380); },
   saldi: () => openSaldi(),
   'in-arrivo': () => openInArrivo(),
+  'yearly-got': el => { const y = (cfg().yearly || []).find(v => v.n === el.dataset.n); if (!y) return; openTx({_new: true, kind: 'in', cat: y.n, a: (+y.a).toFixed(2).replace('.', ','), note: '', d: today(), acc: mainAcc(), to: 'Fondo casa', xb: false, src: ''}); },
   'fut-recs': () => openFutRecs(),
   'acc-detail': () => openSaldi(),
   'acc-hide': (el, e) => { e.stopPropagation(); toggleHidden(el.dataset.n); },
@@ -8684,7 +8691,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v76'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v77'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
