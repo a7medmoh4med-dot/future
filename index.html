@@ -946,7 +946,7 @@ const svCatGuess = note => { const nn = norm(note).trim(); if (nn.length < 3) re
 function guessSv(k, note) {
   const L = subsOf(k); if (!L.length || !note) return '';
   const nn = norm(note).trim();
-  const past = TX().filter(t => t.kind === 'out' && t.cat === k && t.sv && norm(t.note).trim() === nn && subOf(k, t.sv)).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+  const past = TX().filter(t => t.kind === 'out' && t.cat === k && t.sv && (norm(t.note).trim() === nn || (t.mer && norm(t.mer).trim() === nn)) && subOf(k, t.sv)).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
   if (past) return past.sv;
   const hit = L.find(x => kwHit(nn, x.n) || x.kw.some(w => kwHit(nn, w)));
   return hit ? hit.id : '';
@@ -998,7 +998,7 @@ function normTx(id, x) {
   x = x || {};
   return {id, kind: ['in', 'out', 'move', 'lend0'].includes(x.kind) ? x.kind : 'out', a: Math.abs(r2(x.a)), cat: String(x.cat || ''), note: String(x.note || ''),
     d: /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : today(), acc: String(x.acc || mainAcc()), to: String(x.to || ''),
-    xb: !!x.xb, src: String(x.src || ''), goal: String(x.goal || ''), over: !!x.over, rec: String(x.rec || ''), skip: !!x.skip, todo: x.todo ? 1 : 0, dest: String(x.dest || ''), grp: String(x.grp || ''), keepAmt: Math.abs(r2(x.keepAmt)), pid: String(x.pid || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due) ? x.due : '', who: String(x.who || ''), plan: x.plan ? 1 : 0, unpaid: x.unpaid ? 1 : 0, rev: x.rev ? 1 : 0, og: String(x.og || ''), oc: String(x.oc || ''), onl: x.onl ? 1 : 0, lnk: String(x.lnk || ''), par: String(x.par || ''), fin: x.fin ? 1 : 0, ex: isCalc(x.ex) ? String(x.ex).slice(0, 160) : '', qd: /^\d{4}-\d{2}$/.test(x.qd || '') ? x.qd : '', shx: Math.abs(r2(x.shx)), sv: String(x.sv || ''), by: String(x.by || ''), ts: +x.ts || 0};
+    xb: !!x.xb, src: String(x.src || ''), mer: String(x.mer || '').slice(0, 60), goal: String(x.goal || ''), over: !!x.over, rec: String(x.rec || ''), skip: !!x.skip, todo: x.todo ? 1 : 0, dest: String(x.dest || ''), grp: String(x.grp || ''), keepAmt: Math.abs(r2(x.keepAmt)), pid: String(x.pid || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(x.due) ? x.due : '', who: String(x.who || ''), plan: x.plan ? 1 : 0, unpaid: x.unpaid ? 1 : 0, rev: x.rev ? 1 : 0, og: String(x.og || ''), oc: String(x.oc || ''), onl: x.onl ? 1 : 0, lnk: String(x.lnk || ''), par: String(x.par || ''), fin: x.fin ? 1 : 0, ex: isCalc(x.ex) ? String(x.ex).slice(0, 160) : '', qd: /^\d{4}-\d{2}$/.test(x.qd || '') ? x.qd : '', shx: Math.abs(r2(x.shx)), sv: String(x.sv || ''), by: String(x.by || ''), ts: +x.ts || 0};
 }
 function normShift(id, x) { x = x || {}; return {id, m: String(x.m || ''), from: String(x.from || ''), to: String(x.to || ''), a: Math.abs(r2(x.a)), why: String(x.why || ''), tx: String(x.tx || ''), cv: x.cv ? 1 : 0, who: String(x.who || ''), by: String(x.by || ''), ts: +x.ts || 0}; }
 function normWait(id, x) { x = x || {}; return {id, type: ['next', 'loan', 'extra', 'over', 'goal'].includes(x.type) ? x.type : '48h', desc: String(x.desc || ''), a: Math.abs(r2(x.a)), cat: String(x.cat || 'fuori'), acc: String(x.acc || mainAcc()), need: x.need === 'rinv' ? 'rinv' : 'need', until: +x.until || 0, pid: String(x.pid || ''), due: String(x.due || ''), xb: x.xb ? 1 : 0, gid: String(x.gid || ''),
@@ -2804,7 +2804,7 @@ const CAT_KW = [
 function guessCat(desc, ok) {
   const n = norm(desc).trim(); if (n.length < 3) return null;
   const allow = k => { const b = bud(k); return b && (!ok || ok(b)); };
-  const past = TX().filter(t => t.kind === 'out' && t.cat && norm(t.note || '').trim() === n).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
+  const past = TX().filter(t => t.kind === 'out' && t.cat && t.cat !== 'straord' && (norm(t.note || '').trim() === n || (t.mer && norm(t.mer).trim() === n))).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
   if (past && allow(past.cat)) return past.cat;
   for (const [k, re] of CAT_KW) if (re.test(n) && allow(k)) return k;
   const byName = budgets().find(b => allow(b.k) && norm(b.n).length > 2 && n.includes(norm(b.n)));
@@ -3325,7 +3325,8 @@ async function saveTx(w, coverFrom, asOver) {
   if (planF && t.kind === 'in' && cfg().income.some(i => i.n === t.cat)) { toast(`${t.cat} è già previsto ogni mese: qui aggiungi solo entrate in più`); return; }
   if (planF && t.kind === 'in' && (cfg().yearly || []).some(y => norm(y.n) === norm(t.cat))) { toast(`La ${t.cat.toLowerCase()} è già nel piano: la cambi in Obiettivi → Entrate in arrivo ogni anno`); return; }
   const unp = t.kind === 'out' && (bud(t.cat) || {}).bills && t.unpaid ? 1 : 0;
-  const doc = {kind: t.kind, a, cat: t.kind === 'move' ? '' : t.cat, note: t.note, d: t.d, acc: t.acc, to: t.kind === 'move' ? t.to : '', xb: t.kind === 'out' ? !!t.xb : false, src: t.kind === 'out' ? t.src : '', goal: t.goal || '', over: !!asOver, rec: (ex && ex.rec) || w._rec || '', plan: planF, unpaid: unp, due: unp ? (t.due || '') : (ex && ex.due) || '', og: ogG ? ogG.id : '', sv: t.kind === 'out' && subOf(oblig ? t.oc : t.cat, t.sv) ? t.sv : '', oc: oblig ? t.oc || '' : ''};
+  // il nome originale dell'esercente (Apple Pay) resta anche se rinomini la spesa: così l'app impara la voce giusta per la prossima volta
+  const doc = {mer: ex ? (ex.mer || (ex.src === 'applepay' ? ex.note : '')) : '', kind: t.kind, a, cat: t.kind === 'move' ? '' : t.cat, note: t.note, d: t.d, acc: t.acc, to: t.kind === 'move' ? t.to : '', xb: t.kind === 'out' ? !!t.xb : false, src: t.kind === 'out' ? t.src : '', goal: t.goal || '', over: !!asOver, rec: (ex && ex.rec) || w._rec || '', plan: planF, unpaid: unp, due: unp ? (t.due || '') : (ex && ex.due) || '', og: ogG ? ogG.id : '', sv: t.kind === 'out' && subOf(oblig ? t.oc : t.cat, t.sv) ? t.sv : '', oc: oblig ? t.oc || '' : ''};
   if (ogG) w._txid = ex ? ex.id : w._fixedId || w._txid || newId();
   if (ex && ex.pid) Object.assign(doc, {pid: ex.pid, who: ex.who || ''});
   if (w._loanPid && !ex) Object.assign(doc, {pid: w._loanPid, due: w._loanDue || ''});
@@ -8752,7 +8753,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v83'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v84'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
