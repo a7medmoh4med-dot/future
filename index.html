@@ -2238,6 +2238,9 @@ function todoHTML() {
   }
   { const U = svTodo(); if (U.length) add(65, '🏷️', '#B57CFF', `${U.length === 1 ? '1 spesa' : U.length + ' spese'} senza sottovoce`, U.slice(0, 3).map(t => esc(t.note || catName(t))).join(' · ') + (U.length > 3 ? ' …' : ''), `<button class="btn sm primary" data-act="sv-classify">Classifica</button>`); }
   for (const t of TX().filter(t => t.kind === 'in' && t.todo)) add(60, '💸', '#2EE59D', esc(t.note || t.cat), `${eur(t.a)} da destinare · ancora sul ${esc(t.acc)}`, `<button class="btn sm primary" data-act="extra-dest" data-id="${t.id}">Destina</button>`);
+  // cuscinetto non pieno: un tocco per ricaricarlo
+  { const c = cushion(), need = r2((+c.target || 0) - (+c.bal || 0)), fa = cushFillAmt();
+    if (need > 0.5 && fa > 0.5) add(57, '🛟', '#FFB547', c.bal < 0.5 ? 'Cuscinetto scarico' : 'Cuscinetto da ricaricare', `${eur(c.bal)} su ${eur(c.target)}${fa + 0.005 < need ? ` · sul conto ci sono ${eur(fa)} spendibili` : ''}`, `<button class="btn sm primary" data-act="cu-fill">🔋 Ricarica</button><button class="btn sm ghost" data-act="cushion" aria-label="Dettagli">›</button>`); }
   // quota personale: soldi che le spettano ancora questo mese (es. la parte della tredicesima arrivata dopo la quota)
   { const sb = shareB(), sr = shareRec(), sc = sb && catStats(ym).find(x => isShareK(x.k));
     if (sb && sc && sc.left > 0.995 && !(sr && recState(sr, ym) === 'due')) add(58, '💜', '#B57CFF', `Da dare a ${esc(shareN())}: ${eur(sc.left)}`, 'le spettano ancora questo mese (entrate arrivate dopo la quota, anticipi già scalati)', `<button class="btn sm primary" data-act="share-give" data-a="${sc.left}">Dati</button><button class="btn sm ghost" data-act="cat-info" data-k="${esc(sb.k)}" aria-label="Dettagli">›</button>`); }
@@ -8749,7 +8752,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v82'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v83'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
