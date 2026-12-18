@@ -2619,7 +2619,7 @@ function goalsHTML() {
     <div class="gv num">${eur0(c.bal)} <small class="m" style="font-size:16px;font-weight:600">/ ${eur0(c.target)}</small></div>
     <div class="gbar"><i style="width:${r2(cp * 100)}%;background:linear-gradient(90deg,#FFB547,#2EE59D)"></i></div>
     <div class="gd" data-act="cushion" style="cursor:pointer">${(() => { const L = (cfg().cushionLog || []).filter(x => Math.abs(+x.a || 0) > 0.004); const x = L[L.length - 1]; return x ? `<span class="ell">Ultimo: <b class="${x.a < 0 ? 'o' : 'g'}">${x.a < 0 ? '−' : '+'}${eur(Math.abs(x.a))}</b> ${esc(String(x.why || '').replace(/^Spesa (obbligata|straordinaria): /, ''))}${x.ts ? ' · ' + dm(new Date(x.ts).toISOString().slice(0, 10)) : ''}</span><span>›</span>` : '<span>Si riempie con gli avanzi di fine mese</span>'; })()}</div>
-    <div class="row2" style="margin-top:6px"><button class="btn" data-act="cushion">Usa o ricarica</button><button class="btn" data-act="close-open" data-m="${addMonths(curYM(), -1)}">Chiusura mese</button></div></div>`;
+    <div class="row2" style="margin-top:6px">${cushFillBtn('btn primary')}<button class="btn" data-act="cushion">Usa o dettagli</button></div><button class="btn ghost" style="margin-top:6px" data-act="close-open" data-m="${addMonths(curYM(), -1)}">Chiusura mese</button></div>`;
   return `<div class="grid2b">` + cushionCard + `<div class="card" style="--i:0"><div class="h-label">Ordine di attacco</div><p class="muted" style="font-size:13px;margin:6px 0 6px">I debiti nell\u2019ordine in cui li saldi, come li calcola il piano. ${activeMort() ? 'Chiusi i debiti, il risparmio va al mutuo e al fondo casa secondo la strada scelta.' : 'Chiusi i debiti parte il versamento al fondo casa.'}</p><div class="steps">${steps}</div></div></div>
     <div class="grid2b gcards">${cards}</div>
     ${closedHTML}
@@ -3548,10 +3548,25 @@ function openCushion() {
       <div class="gbar"><i style="width:${r2(Math.min(1, c.bal / (c.target || 1)) * 100)}%;background:linear-gradient(90deg,#FFB547,#2EE59D)"></i></div>
       <div class="muted" style="font-size:12.5px">${esc(mainAcc())} ${eur(balance(mainAcc()))}${reservedForDebt() > 0 ? ` · per l\u2019estinzione ${eur(reservedForDebt())}` : ''} · spendibili ${eur(spendableConto())}</div></div>
     ${log.length ? `<div class="day">Perché è a questa cifra</div><div class="card tight">${log.map(x => `<div class="txr" style="cursor:default"><div style="min-width:0"><div class="t1" style="font-size:14px">${esc(x.why || '')}</div><div class="t2">${x.ts ? dateShort(isoDate(new Date(x.ts))) : ''}</div></div><div class="amt num ${x.a >= 0 ? 'g' : 'r'}">${x.a >= 0 ? '+' : '−'}${eur(Math.abs(x.a))}</div></div>`).join('')}</div>` : ''}
-    <label class="fld" style="margin-top:14px"><span>Importo</span><div class="amtin"><input id="cu-a" inputmode="decimal" placeholder="0,00"><b>€</b></div></label>
+    ${cushFillBtn('btn primary', 'margin-top:14px')}
+    <label class="fld" style="margin-top:14px"><span>Oppure un importo a scelta</span><div class="amtin"><input id="cu-a" inputmode="decimal" placeholder="0,00"><b>€</b></div></label>
     <div class="row2"><button class="btn mt0" data-act="cu-use">Uso il cuscinetto</button><button class="btn mt0" data-act="cu-add">Aggiungo</button></div>
     <label class="fld" style="margin-top:16px"><span>Tetto del cuscinetto</span><input id="cu-t" inputmode="decimal" value="${String(c.target).replace('.', ',')}"></label>
     <button class="btn" data-act="cu-target">Salva il tetto</button>`);
+}
+// ricarica con un tocco: riempie il cuscinetto fino al tetto con i soldi spendibili del conto
+function cushFillAmt() { const c = cushion(); return r2(Math.max(0, Math.min((+c.target || 0) - (+c.bal || 0), spendableConto()))); }
+function cushFillBtn(cls, st) {
+  const c = cushion(), need = r2(Math.max(0, (+c.target || 0) - (+c.bal || 0))), a = cushFillAmt();
+  if (need < 0.005) return `<button class="${cls}" disabled style="${st || ''};opacity:.6">🛟 Pieno ✓</button>`;
+  if (a < 0.005) return `<button class="${cls}" disabled style="${st || ''};opacity:.6">🔋 Niente da mettere</button>`;
+  return `<button class="${cls}" data-act="cu-fill" style="${st || ''}">🔋 Ricarica${a + 0.005 < need ? ' +' + eur0(a) : ''}</button>`;
+}
+async function cushionFill() {
+  if (!canWriteNow()) return; const a = cushFillAmt(); if (!(a > 0.005)) { toast('Niente da mettere: il cuscinetto è pieno o non ci sono soldi spendibili'); return; }
+  const c = clone(cfg()); c.cushion = Object.assign({target: 700, bal: 0}, c.cushion); c.cushion.bal = r2(c.cushion.bal + a);
+  c.cushionLog = (c.cushionLog || []).concat({m: curYM(), a, why: 'Ricarica', ts: Date.now()}).slice(-60);
+  await saveConfig(c); buzz(15); toast(c.cushion.bal + 0.005 >= c.cushion.target ? `Ricaricato ✓ +${eur(a)}: cuscinetto pieno` : `Ricaricato +${eur(a)}: più di così non c\u2019è sul conto`); S.anim = true; render();
 }
 async function cushionMove(w, sign) {
   const a = parseAmt($('#cu-a', w).value); if (!(a > 0)) { toast('Inserisci un importo'); return; }
@@ -4869,6 +4884,7 @@ const ACT = {
   'intro-replay': () => { closeAll(); setTimeout(() => openIntro(false), 380); },
   saldi: () => openSaldi(),
   'in-arrivo': () => openInArrivo(),
+  'cu-fill': () => cushionFill(),
   'yearly-got': el => { const y = (cfg().yearly || []).find(v => v.n === el.dataset.n); if (!y) return; openTx({_new: true, kind: 'in', cat: y.n, a: (+y.a).toFixed(2).replace('.', ','), note: '', d: today(), acc: mainAcc(), to: 'Fondo casa', xb: false, src: ''}); },
   'fut-recs': () => openFutRecs(),
   'acc-detail': () => openSaldi(),
@@ -8733,7 +8749,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v81'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v82'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
