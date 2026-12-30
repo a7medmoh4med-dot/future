@@ -710,6 +710,7 @@ details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 .gs-row.on .gs-n{color:var(--muted);text-decoration:line-through}
 .gs-v{white-space:nowrap;font-size:15px;cursor:pointer}.gs-pbtn{flex:none;color:var(--amber);border-color:rgba(255,181,71,.4)}
 .gs-empty{color:var(--muted);font-size:13.5px;padding:10px 2px}
+.gi-save{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom));z-index:3;margin:0 -20px calc(-24px - env(safe-area-inset-bottom));padding:14px 20px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(180deg,rgba(16,16,21,0),#101015 14px)}.gi-save .btn{margin:0}
 .gs-add{display:flex;gap:8px;align-items:center;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07)}
 .gs-add input{flex:1;min-width:0;border:1px solid var(--stroke2);background:rgba(255,255,255,.05);color:var(--text);border-radius:14px;padding:11px 12px;font-size:16px;outline:none}
 .gs-add input:focus{border-color:rgba(46,229,157,.6)}.gs-add .btn{width:46px;height:44px;padding:0;font-size:20px}
@@ -6568,32 +6569,37 @@ async function gsAddTyped(w) {
   const dst = gsDest(w);
   if (ex) { if (ex.st === 2 && dst === 2) { await gsPut(ex.id, Object.assign({}, ex, {q: r2(ex.q + 1)})); toast(`${ex.n}: ${gsQty(Object.assign({}, ex, {q: r2(ex.q + 1)}))} nel carrello`); } else if (ex.st !== dst) await gsPut(ex.id, Object.assign({}, ex, {st: dst, q: ex.st === 0 ? 1 : ex.q})); else toast(`${ex.n} è già in lista`); }
   else await gsPut('i_' + newId(), {t: 'i', s: s.id, n: n.slice(0, 60), q: 1, u: 'pz', p: null, st: dst});
-  { const it = gsItems(s.id).find(i => norm(i.n).trim() === norm(n)); if (it) setTimeout(() => gsCmpNote(it), 300); }
-  w._gs.q = ''; if (inp) { inp.value = ''; inp.focus(); } gsDraw(w, true);
+  const it = gsItems(s.id).find(i => norm(i.n).trim() === norm(n));
+  gsAdded(w, it && it.id);
+}
+// appena aggiunto (scritto o toccato tra i suggerimenti): si apre subito la sua scheda, con prezzo e foto in cima
+function gsAdded(w, id) {
+  const inp = $('#gs-q', w); w._gs.q = ''; if (inp) { inp.value = ''; inp.blur(); }
+  gsDraw(w, true); if (id) openGsItem(id, false, true);
 }
 
 /* ---- prodotto ---- */
-function openGsItem(id, readPrice) {
+function openGsItem(id, readPrice, fresh) {
   const i = gsAll().find(x => x.id === id); if (!i) return;
   const hist = i.ph.slice().reverse();
-  const w = openSheet(`<h3 class="sh-title">${esc(i.n)}</h3><p class="sh-sub">${esc((gsStore(i.s) || {}).n || '')}${i.pd ? ` · prezzo del ${dateShort(i.pd)}` : ''}</p>
-    <label class="fld"><span>Nome</span><input id="gi-n" value="${esc(i.n)}" autocomplete="off"></label>
-    <div class="row2"><label class="fld"><span id="gi-ql">${i.u === 'pz' && i.pk > 1 ? 'Confezioni' : 'Quantità'}</span><input id="gi-q" inputmode="decimal" value="${String(i.q).replace('.', ',')}"></label>
-    <label class="fld"><span>Unità</span><select id="gi-u">${GS_UNITS.map(([k, l]) => `<option value="${k}" ${k === i.u ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    <label class="fld" id="gi-pkw" style="${i.u === 'pz' ? '' : 'display:none'}"><span>Pezzi in una confezione</span><input id="gi-pk" inputmode="numeric" value="${i.pk}" placeholder="1"></label>
+  const w = openSheet(`<h3 class="sh-title">${esc(i.n)}</h3><p class="sh-sub">${fresh ? `<b class="g">✓ ${i.st === 2 ? 'Nel carrello' : 'In lista'}</b> · ` : ''}${esc((gsStore(i.s) || {}).n || '')}${i.pd ? ` · prezzo del ${dateShort(i.pd)}` : ''}</p>
     <label class="fld"><span id="gi-pl">${i.u === 'pz' ? (i.pk > 1 ? 'Prezzo della confezione' : 'Prezzo a pezzo') : 'Prezzo al ' + i.u}</span><div class="amtin sm"><input id="gi-p" inputmode="decimal" placeholder="0,00" value="${i.p == null ? '' : String(i.p).replace('.', ',')}"><b>€</b></div></label>
     <div id="gi-pks"></div>
     <button class="chipbtn" data-act="gi-pk-add" style="margin:-2px 0 12px">＋ Altra confezione con un prezzo diverso</button>
     <button class="btn" data-act="gs-ocr">📷 Leggi il prezzo dal cartellino</button>
-    <p class="ss" id="gi-ocr" style="margin:8px 4px 0">Fotografa il cartellino sullo scaffale: leggo il prezzo sul telefono, senza servizi esterni.</p>
+    <p class="ss" id="gi-ocr" style="margin:8px 4px 12px">Fotografa il cartellino sullo scaffale: leggo il prezzo sul telefono, senza servizi esterni.</p>
+    <div class="row2"><label class="fld"><span id="gi-ql">${i.u === 'pz' && i.pk > 1 ? 'Confezioni' : 'Quantità'}</span><input id="gi-q" inputmode="decimal" value="${String(i.q).replace('.', ',')}"></label>
+    <label class="fld"><span>Unità</span><select id="gi-u">${GS_UNITS.map(([k, l]) => `<option value="${k}" ${k === i.u ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <label class="fld" id="gi-pkw" style="${i.u === 'pz' ? '' : 'display:none'}"><span>Pezzi in una confezione</span><input id="gi-pk" inputmode="numeric" value="${i.pk}" placeholder="1"></label>
+    <label class="fld"><span>Nome</span><input id="gi-n" value="${esc(i.n)}" autocomplete="off"></label>
     <label class="gf-tx" style="margin-top:6px"><input type="checkbox" id="gi-nb" ${i.nb ? 'checked' : ''}><span>🚫 Non si paga con i buoni pasto <small class="m">· shampoo, detersivi, alcolici…</small></span></label>
     <label class="fld" style="margin-top:12px"><span>Reparto${i.rc ? '' : ' <small class="m" style="text-transform:none;letter-spacing:0">· scelto in automatico</small>'}</span><select id="gi-rc">${GS_REP.map(r => `<option value="${r[0]}" ${r[0] === gsRep(i) ? 'selected' : ''}>${r[1]} ${esc(r[2])}</option>`).join('')}</select></label>
     <label class="fld"><span>Negozio</span><select id="gi-s">${gsStores().map(x => `<option value="${esc(x.id)}" ${x.id === i.s ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select></label>
     ${hist.length ? `<div class="h-label" style="margin:4px 4px 6px">Prezzi di prima</div><div class="card tight">${hist.map(h => `<div class="gs-trip"><span>${h.d ? dateShort(h.d) : '—'}</span><b class="num">${eur(h.p)}</b></div>`).join('')}</div>` : ''}
     ${(() => { const L = gsElsewhere(i); if (!L.length) return ''; const me = gsUnitP(i); return `<div class="h-label" style="margin:10px 4px 6px">Negli altri negozi</div><div class="card tight">${L.map(o => { const d = me ? r2(o.up.v - me.v) : null; return `<div class="gs-trip"><span class="ell">${esc(o.s.n)} <small class="m">· ${eur(o.x.p)}${o.x.u !== 'pz' ? '/' + o.x.u : o.x.pk > 1 ? ` (${o.x.pk} pz)` : ''}${o.x.pd ? ' · ' + dm(o.x.pd) : ''}</small></span><span class="gs-lr">${d == null ? '' : Math.abs(d) < 0.005 ? '<small class="m">uguale</small>' : `<small class="${d < 0 ? 'g' : 'r'}">${d < 0 ? '−' : '+'}${eur(Math.abs(d))}${gsPerLbl(o.up.u) === ' a pezzo' && (i.pk > 1 || o.x.pk > 1) ? ' a pz' : ''}</small>`}${o.x.st > 0 ? '<small class="m">in lista</small>' : `<button class="chipbtn" data-act="gs-mv" data-id="${esc(i.id)}" data-to="${esc(o.x.id)}">Sposta lì</button>`}</span></div>`; }).join('')}</div>`; })()}
     <div id="gi-tot" class="gs-tot" style="margin-top:6px"></div>
-    <button class="btn primary" data-act="gs-item-save" data-id="${esc(i.id)}">Salva</button>
-    <div class="row2"><button class="btn" data-act="gs-item-off" data-id="${esc(i.id)}">${i.st > 0 ? 'Togli dalla lista' : 'Rimetti in lista'}</button><button class="btn danger" data-act="gs-item-del" data-id="${esc(i.id)}">Elimina</button></div>`);
+    <div class="row2"><button class="btn" data-act="gs-item-off" data-id="${esc(i.id)}">${i.st > 0 ? 'Togli dalla lista' : 'Rimetti in lista'}</button><button class="btn danger" data-act="gs-item-del" data-id="${esc(i.id)}">Elimina</button></div>
+    <div class="gi-save"><button class="btn primary" data-act="gs-item-save" data-id="${esc(i.id)}">Salva</button></div>`);
   w._gi = id; w._pks = gsPksOk(i) ? i.pks.map(c => ({p: c.p, kg: c.kg})) : [];
   const upd = () => { gsPksRead(w); const u = $('#gi-u', w).value, pk = Math.max(1, Math.round(+$('#gi-pk', w).value) || 1);
     if (gsPksDraw(w, u)) return;
@@ -7297,7 +7303,7 @@ Object.assign(ACT, {
   'gs-store-save': el => gsStoreSave(el),
   'gs-store-del': el => gsStoreDel(el.dataset.id),
   'gs-add': el => gsAddTyped(el.closest('.wrap')),
-  'gs-re': async el => { const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; await gsPut(i.id, Object.assign({}, i, {st: gsDest(el.closest('.wrap')), q: i.q || 1})); setTimeout(() => gsCmpNote(i), 300); const w = el.closest('.wrap'); if (w && w._gs) { w._gs.q = ''; const q = $('#gs-q', w); if (q) q.value = ''; gsDraw(w, true); } },
+  'gs-re': async el => { const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; await gsPut(i.id, Object.assign({}, i, {st: gsDest(el.closest('.wrap')), q: i.q || 1})); const w = $$('#sheets .wrap').find(x => x._gs); if (w) gsAdded(w, i.id); },
   'gs-tog': async el => { const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; buzz(8); await gsPut(i.id, Object.assign({}, i, {st: i.st === 2 ? 1 : 2})); },
   'gs-item': el => openGsItem(el.dataset.id),
   'gs-price': el => openGsItem(el.dataset.id, true),
@@ -7331,7 +7337,7 @@ Object.assign(ACT, {
   'gs-cmp': el => openGsCmp(el.dataset.id),
   'gs-re-x': async el => { const w = el.closest('.wrap'), x = gsAll().find(y => y.id === el.dataset.id); if (!w || !w._gs || !x) return;
     const nid = 'i_' + newId(); await gsPut(nid, {t: 'i', s: w._gs.s, n: x.n, q: x.q || 1, u: x.u, pk: x.pk, nb: x.nb, rc: x.rc, p: null, st: gsDest(w)});
-    w._gs.q = ''; const q = $('#gs-q', w); if (q) q.value = ''; gsDraw(w, true); const it = gsAll().find(y => y.id === nid); if (it) setTimeout(() => gsCmpNote(it), 300); },
+    gsAdded(w, nid); },
   'gs-where': el => openGsWhere(el.dataset.id),
   'gs-where-mv': el => gsWhereMove(el.dataset.id),
   'gs-mv': async el => { const i = gsAll().find(x => x.id === el.dataset.id), x = gsAll().find(y => y.id === el.dataset.to); if (!i || !x) return;
@@ -8753,7 +8759,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v84'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v85'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
