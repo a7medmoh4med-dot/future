@@ -705,7 +705,6 @@ details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 .gs-list{padding:8px 14px!important}.gs-h{padding:8px 2px 2px}
 .gs-row{display:flex;align-items:center;gap:10px;padding:9px 0}.gs-swp{position:relative;overflow:hidden;touch-action:pan-y;margin:0 -14px;padding:0 14px}.gs-swp .gs-row{will-change:auto}.gs-swp.bk .gs-row{transition:transform .2s}
 .gs-swb{position:absolute;top:3px;bottom:3px;width:0;overflow:hidden;display:flex;align-items:center;white-space:nowrap;font-size:14px;font-weight:750;border-radius:12px;opacity:.55}.gs-swb span{padding:0 10px}.gs-swp.go .gs-swb{opacity:1}
-#gs-undo{position:fixed;left:16px;right:16px;max-width:420px;margin:0 auto;z-index:190;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#2a2b33;border:1px solid var(--stroke2);border-radius:16px;padding:6px 6px 6px 16px;font-size:14.5px;font-weight:650;box-shadow:0 10px 30px rgba(0,0,0,.5)}#gs-undo button{flex:none;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:var(--green);font-size:15px;font-weight:750;padding:12px 18px}
 .sc>.sh-title:first-child{padding-right:48px}
 .gs-swh{color:var(--muted);font-size:12px;margin:2px 2px 6px}.gs-swp+.gs-swp .gs-row{border-top:1px solid rgba(255,255,255,.05)}
 .gs-ck{width:28px;height:28px;border-radius:10px;border:2px solid var(--stroke2);background:none;display:grid;place-items:center;font-size:14px;font-weight:900;flex:none;color:#04130c;padding:0}
@@ -6584,7 +6583,7 @@ function gsSugg(w) {
 }
 // dove finisce un prodotto aggiunto: scelta dell'utente, altrimenti nel carrello se la spesa è in corso
 function gsDest(w) { const v = +(w && w._gs && w._gs.dest) || +lsGet('future_gs_dest') || 0; if (v === 1 || v === 2) return v; return w && w._gs && gsItems(w._gs.s).some(i => i.st === 2) ? 2 : 1; }
-// scorrere una riga col dito: a destra va avanti (lista → carrello), a sinistra torna indietro (carrello → lista, lista → via, con «Annulla»)
+// scorrere una riga col dito: a destra va avanti (lista → carrello), a sinistra torna indietro (carrello → lista, lista → via)
 const GSW = {el: null, x: 0, y: 0, dx: 0, on: false, at: 0};
 const gswDo = (st, dx) => dx > 0 ? (st === 1 ? ['🛒 Nel carrello', 'var(--green)', '#04130c'] : null) : st === 2 ? ['📝 In lista', 'var(--amber)', '#1a1003'] : ['🗑 Togli', '#ff5d5d', '#fff'];
 function gswReset(el) { if (!el) return; el.classList.add('bk'); el.classList.remove('go'); const r = $('.gs-row', el), b = $('.gs-swb', el); r.style.transform = ''; b.style.width = '0'; setTimeout(() => el.classList.remove('bk'), 220); }
@@ -6611,17 +6610,8 @@ document.addEventListener('touchend', () => {
   else if (dx < 0 && i.st === 1) gsOff(i);
 }, {passive: true});
 document.addEventListener('click', e => { if (Date.now() - GSW.at < 350 && e.target.closest && e.target.closest('.gs-swp')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
-// tolto subito, senza domande: per qualche secondo resta «Annulla» sopra la barra, a portata di pollice
-let gsUndoT = 0;
-function gsOff(i) {
-  gsPut(i.id, Object.assign({}, i, {st: 0})); buzz(12);
-  const old = $('#gs-undo'); if (old) old.remove(); clearTimeout(gsUndoT);
-  const b = document.createElement('div'), dk = $('.gs-dock'); b.id = 'gs-undo';
-  b.style.bottom = Math.max(20, innerHeight - (dk ? dk.getBoundingClientRect().top : innerHeight) + 10) + 'px';
-  b.innerHTML = `<span class="ell">${esc(i.n)} tolto</span><button type="button">Annulla</button>`;
-  $('button', b).onclick = () => { b.remove(); const n = gsAll().find(x => x.id === i.id); if (n) gsPut(n.id, Object.assign({}, n, {st: 1})); };
-  document.body.appendChild(b); gsUndoT = setTimeout(() => b.remove(), 5000);
-}
+// tolto subito, senza domande né avvisi: resta tra i prodotti conosciuti
+function gsOff(i) { gsPut(i.id, Object.assign({}, i, {st: 0})); buzz(12); }
 async function gsAddTyped(w) {
   const inp = $('#gs-q', w), n = (inp ? inp.value : '').trim(); if (!n) { toast('Scrivi il nome del prodotto'); if (inp) inp.focus(); return; }
   const s = gsStore(w._gs.s); if (!s) return;
@@ -8845,7 +8835,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v89'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v90'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
