@@ -703,7 +703,9 @@ details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 .gs-qr{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted);margin:-4px 2px 12px}
 .gs-bud{margin-bottom:10px}.gs-bl{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.gs-bl b{white-space:nowrap}
 .gs-list{padding:8px 14px!important}.gs-h{padding:8px 2px 2px}
-.gs-row{display:flex;align-items:center;gap:10px;padding:9px 0}.gs-row+.gs-row{border-top:1px solid rgba(255,255,255,.05)}
+.gs-row{display:flex;align-items:center;gap:10px;padding:9px 0}.gs-swp{position:relative;overflow:hidden;touch-action:pan-y;margin:0 -14px;padding:0 14px}.gs-swp .gs-row{will-change:auto}.gs-swp.bk .gs-row{transition:transform .2s}
+.gs-swb{position:absolute;top:3px;bottom:3px;width:0;overflow:hidden;display:flex;align-items:center;white-space:nowrap;font-size:14px;font-weight:750;border-radius:12px;opacity:.55}.gs-swb span{padding:0 10px}.gs-swp.go .gs-swb{opacity:1}
+.gs-swh{color:var(--muted);font-size:12px;margin:2px 2px 6px}.gs-swp+.gs-swp .gs-row{border-top:1px solid rgba(255,255,255,.05)}
 .gs-ck{width:28px;height:28px;border-radius:10px;border:2px solid var(--stroke2);background:none;display:grid;place-items:center;font-size:14px;font-weight:900;flex:none;color:#04130c;padding:0}
 .gs-row.on .gs-ck{background:var(--green);border-color:var(--green)}
 .gs-mid{flex:1;min-width:0;cursor:pointer}.gs-n{font-weight:650;font-size:15px}.gs-s{font-size:12px;color:var(--muted);margin-top:2px}
@@ -6526,9 +6528,9 @@ function gsDraw(w, force) {
   const left = b ? r2(b.left) : null, after = left == null ? null : r2(left - all.tot);
   const pct = b && b.eff > 0 ? Math.max(0, Math.min(100, (b.spent + (b.pend || 0)) / b.eff * 100)) : 0, lp = b && b.eff > 0 ? Math.max(0, Math.min(100 - pct, all.tot / b.eff * 100)) : 0;
   const row = i => { const ln = gsLine(i), prev = i.ph.length ? i.ph[i.ph.length - 1] : null, up = prev && i.p != null && Math.abs(prev.p - i.p) > 0.004;
-    return `<div class="gs-row ${i.st === 2 ? 'on' : ''}"><button class="gs-ck" data-act="gs-tog" data-id="${esc(i.id)}" aria-label="${i.st === 2 ? 'Togli dal carrello' : 'Metti nel carrello'}: ${esc(i.n)}">${i.st === 2 ? '✓' : ''}</button>
+    return `<div class="gs-swp" data-id="${esc(i.id)}" data-st="${i.st}"><div class="gs-swb"></div><div class="gs-row ${i.st === 2 ? 'on' : ''}"><button class="gs-ck" data-act="gs-tog" data-id="${esc(i.id)}" aria-label="${i.st === 2 ? 'Togli dal carrello' : 'Metti nel carrello'}: ${esc(i.n)}">${i.st === 2 ? '✓' : ''}</button>
       <div class="gs-mid" data-act="gs-item" data-id="${esc(i.id)}"><div class="gs-n ell">${i.nb ? '<span class="gs-nb" title="Fuori buoni pasto">🚫🎫</span> ' : ''}${esc(i.n)}</div><div class="gs-s"><span class="gs-step"><button data-act="gs-qd" data-d="-1" data-id="${esc(i.id)}" aria-label="Uno in meno">−</button><b>${gsQty(i)}</b><button data-act="gs-qd" data-d="1" data-id="${esc(i.id)}" aria-label="Uno in più">+</button></span><span class="ell">${i.p == null ? '' : `× ${gsPer(i)}${i.pf != null && i.pf > i.p + 0.004 ? ` <span class="g">offerta, pieno ${eur(i.pf)}</span>` : ''}${i.pk > 1 && i.u === 'pz' ? ` · ${i.pk} pz, ${eur(r2(i.p / i.pk))} l\u2019uno` : ''}${up ? ` · <span class="${i.p > prev.p ? 'a' : 'g'}">era ${eur(prev.p)}</span>` : i.pk > 1 ? '' : i.pd ? ' · del ' + dm(i.pd) : ''}`}</span></div>${(() => { const b = gsBetter(i); return b ? `<div class="gs-cmp ell ${b.diff == null ? 'm' : ''}">${b.diff == null ? 'ℹ️' : '💡'} ${gsCmpTxt(i, b)}</div>` : ''; })()}</div>
-      ${ln == null ? `<button class="chipbtn gs-pbtn" data-act="gs-price" data-id="${esc(i.id)}">📷 Prezzo</button>` : `<b class="num gs-v" data-act="gs-item" data-id="${esc(i.id)}">${eur(ln)}</b>`}</div>`; };
+      ${ln == null ? `<button class="chipbtn gs-pbtn" data-act="gs-price" data-id="${esc(i.id)}">📷 Prezzo</button>` : `<b class="num gs-v" data-act="gs-item" data-id="${esc(i.id)}">${eur(ln)}</b>`}</div></div>`; };
   const trips = gsTrips(s.id).slice(0, 3), last = gsTrips(s.id).find(t => t.items.length), lastH = last ? gsLastHTML(last, !all.n) : '';
   const others = stores.filter(x => x.id !== s.id && gsItems(x.id).some(i => i.st > 0));
   body.innerHTML = `<h3 class="sh-title">🛒 Lista della spesa</h3>
@@ -6541,7 +6543,7 @@ function gsDraw(w, force) {
         <div class="bar" style="margin:8px 0 6px"><i style="width:${pct}%;background:var(--green)"></i>${lp > 0 ? `<i class="pd" style="width:${lp}%;background:var(--amber)"></i>` : ''}</div>
         <div class="gs-bl" style="font-size:12.5px"><span class="m ell">Questa lista ${eur(all.tot)}${all.noP ? ` · ${all.noP} senza prezzo` : ''}</span><span class="num ${after < 0 ? 'r' : 'g'}" style="white-space:nowrap">dopo ${after < 0 ? '−' + eur(-after) : eur(after)}</span></div></div>` : ''}
       ${!all.n && lastH ? `<div class="gs-lastm">${lastH}</div>` : ''}<div class="card tight gs-list">
-        <div class="h-label gs-h">Da prendere${need.length ? ` · ${need.length}` : ''}</div>${gsGroupHTML(need, row) || '<div class="gs-empty">Niente da prendere qui</div>'}
+        <div class="h-label gs-h">Da prendere${need.length ? ` · ${need.length}` : ''}</div>${all.n && !lsGet('future_gs_sw') && matchMedia('(pointer:coarse)').matches ? '<div class="gs-swh">Scorri un prodotto: → carrello, ← indietro</div>' : ''}${gsGroupHTML(need, row) || '<div class="gs-empty">Niente da prendere qui</div>'}
         ${cart.length ? `<div class="h-label gs-h" style="margin-top:6px">Nel carrello · ${cart.length}</div>${gsGroupHTML(cart, row)}` : ''}
       </div>
       <div class="gs-sugg" id="gs-sugg-f" style="margin:12px 2px 0"></div>
@@ -6580,6 +6582,37 @@ function gsSugg(w) {
 }
 // dove finisce un prodotto aggiunto: scelta dell'utente, altrimenti nel carrello se la spesa è in corso
 function gsDest(w) { const v = +(w && w._gs && w._gs.dest) || +lsGet('future_gs_dest') || 0; if (v === 1 || v === 2) return v; return w && w._gs && gsItems(w._gs.s).some(i => i.st === 2) ? 2 : 1; }
+// scorrere una riga col dito: a destra va avanti (lista → carrello), a sinistra torna indietro (carrello → lista, lista → via, con conferma)
+const GSW = {el: null, x: 0, y: 0, dx: 0, on: false, at: 0};
+const gswDo = (st, dx) => dx > 0 ? (st === 1 ? ['🛒 Nel carrello', 'var(--green)', '#04130c'] : null) : st === 2 ? ['📝 In lista', 'var(--amber)', '#1a1003'] : ['🗑 Togli', '#ff5d5d', '#fff'];
+function gswReset(el) { if (!el) return; el.classList.add('bk'); el.classList.remove('go'); const r = $('.gs-row', el), b = $('.gs-swb', el); r.style.transform = ''; b.style.width = '0'; setTimeout(() => el.classList.remove('bk'), 220); }
+document.addEventListener('touchstart', e => {
+  if (GSW.el) { gswReset(GSW.el); GSW.el = null; }
+  const el = e.touches.length === 1 && e.target.closest ? e.target.closest('.gs-swp') : null; if (!el) return;
+  Object.assign(GSW, {el, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, on: false});
+}, {passive: true});
+document.addEventListener('touchmove', e => {
+  const el = GSW.el; if (!el) return; const p = e.touches[0], dx = p.clientX - GSW.x, dy = p.clientY - GSW.y;
+  if (!GSW.on) { if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { GSW.el = null; return; } if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.3) return; GSW.on = true; }
+  const act = gswDo(+el.dataset.st, dx), v = act ? Math.max(-170, Math.min(170, dx)) : Math.max(-14, Math.min(14, dx / 6)), go = !!act && Math.abs(dx) >= 80;
+  const b = $('.gs-swb', el); $('.gs-row', el).style.transform = `translateX(${v}px)`; GSW.dx = dx;
+  if (act) { b.innerHTML = `<span>${act[0]}</span>`; b.style.background = act[1]; b.style.color = act[2]; b.style.left = dx > 0 ? '6px' : 'auto'; b.style.right = dx > 0 ? 'auto' : '6px'; b.style.justifyContent = dx > 0 ? 'flex-start' : 'flex-end'; b.style.width = Math.max(0, Math.abs(v) - 2) + 'px'; } else b.style.width = '0';
+  if (go !== el.classList.contains('go')) { el.classList.toggle('go', go); if (go) buzz(10); }
+}, {passive: true});
+document.addEventListener('touchcancel', () => { gswReset(GSW.el); GSW.el = null; }, {passive: true});
+document.addEventListener('touchend', () => {
+  const el = GSW.el; if (!el) return; GSW.el = null; if (!GSW.on) return; GSW.at = Date.now();
+  const go = el.classList.contains('go'), dx = GSW.dx, i = gsAll().find(x => x.id === el.dataset.id); gswReset(el); if (!go || !i) return;
+  lsSet('future_gs_sw', '1');
+  if (dx > 0 && i.st === 1) { gsPut(i.id, Object.assign({}, i, {st: 2})); if (i.p == null) openGsItem(i.id, false, 'sw'); else toast(`🛒 ${i.n} nel carrello`); }
+  else if (dx < 0 && i.st === 2) { gsPut(i.id, Object.assign({}, i, {st: 1})); toast(`📝 ${i.n} di nuovo in lista`); }
+  else if (dx < 0 && i.st === 1) gsOff(i);
+}, {passive: true});
+document.addEventListener('click', e => { if (Date.now() - GSW.at < 350 && e.target.closest && e.target.closest('.gs-swp')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+async function gsOff(i) {
+  if (!(await confirmSheet(`Togliere ${esc(i.n)} dalla lista?`, 'Resta tra i prodotti conosciuti con il suo prezzo: lo rimetti in lista con un tocco.', 'Togli'))) return false;
+  await gsPut(i.id, Object.assign({}, i, {st: 0})); toast(`${i.n} tolto dalla lista`); return true;
+}
 async function gsAddTyped(w) {
   const inp = $('#gs-q', w), n = (inp ? inp.value : '').trim(); if (!n) { toast('Scrivi il nome del prodotto'); if (inp) inp.focus(); return; }
   const s = gsStore(w._gs.s); if (!s) return;
@@ -6623,7 +6656,7 @@ function openGsItem(id, readPrice, fresh) {
     <p class="ss" id="gi-ocr"></p>
     <div class="gi-pr"><label class="fld"><span id="gi-pl">${i.u === 'pz' ? (i.pk > 1 ? 'Prezzo della confezione' : 'Prezzo a pezzo') : 'Prezzo al ' + i.u}</span><div class="amtin sm"><input id="gi-p" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0,00" value="${i.p == null ? '' : String(i.p).replace('.', ',')}"><b>€</b></div></label><button type="button" class="btn gi-cam" data-act="gs-ocr" aria-label="Leggi il prezzo dal cartellino">📷<small>Foto prezzo</small></button></div>
     </div>
-    <div class="gi-save"><button class="btn primary" data-act="gs-item-save" data-id="${esc(i.id)}">${fresh ? 'Salva e avanti' : 'Salva'}</button></div>`);
+    <div class="gi-save"><button class="btn primary" data-act="gs-item-save" data-id="${esc(i.id)}">${fresh && fresh !== 'sw' ? 'Salva e avanti' : 'Salva'}</button></div>`);
   const first = w._gi !== id;
   w._gi = id; w._pks = gsPksOk(i) ? i.pks.map(c => ({p: c.p, kg: c.kg})) : [];
   const upd = () => { gsPksRead(w); const u = $('#gi-u', w).value, pk = Math.max(1, Math.round(+$('#gi-pk', w).value) || 1);
@@ -6637,7 +6670,7 @@ function openGsItem(id, readPrice, fresh) {
   upd(); if (!first) return w;
   w.addEventListener('input', upd); w.addEventListener('change', upd);
   w.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('#gi-p,#gi-q,[data-pkp]')) { e.preventDefault(); gsItemSave(w, id); } });
-  w._fresh = !!fresh; w.classList.add('kbfit'); if (fresh) w.classList.add('now', 'open');
+  w._fresh = fresh || false; w.classList.add('kbfit'); if (fresh) w.classList.add('now', 'open');
   kbFit(); if (fresh) { const pi = $('#gi-p', w); if (pi.offsetParent) { pi.focus({preventScroll: true}); try { pi.select(); } catch (e) {} } }
   if (readPrice) setTimeout(() => gsOcr(w), 450);
   return w;
@@ -6666,6 +6699,7 @@ function gsPksDraw(w, u) {
 function gsNext(w, id, d, msg) {
   if (w._done) return; w._done = 1;
   gsPut(id, d); toast('✓ ' + msg); closeSheet(w); w.style.pointerEvents = 'none';
+  if (w._fresh === 'sw') { const a = document.activeElement; if (a) a.blur(); return; } // arrivato scorrendo dalla lista: si resta sulla lista
   const l = $$('#sheets .wrap').find(x => x._gs), q = l && $('#gs-q', l); if (q) { q.focus({preventScroll: true}); kbFit(); }
 }
 // il prezzo letto dalla foto va nel campo giusto: quello unico, o la prima confezione ancora vuota
@@ -8802,7 +8836,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v87'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v88'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
