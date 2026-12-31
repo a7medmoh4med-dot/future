@@ -103,6 +103,7 @@
       .on('postgres_changes', {event: '*', schema: 'public', table: TABLE, filter: 'space_id=eq.' + spaceId}, p => {
         const row = p.eventType === 'DELETE' ? p.old : p.new;
         if (!row || !row.coll) { reloadAll(); return; }
+        const fl = flying[row.coll + '/' + row.id]; if (fl && fl.n > 1) return; // qui c'è già un salvataggio più nuovo in partenza
         cache[row.coll] = cache[row.coll] || {};
         if (p.eventType === 'DELETE') delete cache[row.coll][row.id]; else cache[row.coll][row.id] = row.data;
         emit(row.coll, false);
@@ -118,23 +119,30 @@
     if (/429|too many/i.test(msg)) return 'resource_exhausted';
     return 'unavailable';
   }
+  // due salvataggi di fila sulla stessa cosa partono in ordine: il più vecchio non può mai arrivare dopo e coprire il nuovo
+  const flying = {};
   async function write(coll, id, data) {
+    const k = coll + '/' + id, before = flying[k];
     const prev = cache[coll] && Object.prototype.hasOwnProperty.call(cache[coll], id) ? cache[coll][id] : undefined;
     cache[coll] = cache[coll] || {};
     if (data === null) delete cache[coll][id]; else cache[coll][id] = clone(data);
+    const me = {n: before ? before.n + 1 : 1}; flying[k] = me;
+    let done; me.p = new Promise(r => { done = r; });
     emit(coll, false);
-    const q = data === null
-      ? sb.from(TABLE).delete().eq('space_id', spaceId).eq('coll', coll).eq('id', id)
-      : sb.from(TABLE).upsert({space_id: spaceId, coll, id, data: clone(data), updated_at: new Date().toISOString()}, {onConflict: 'space_id,coll,id'});
-    let error = null;
-    try { ({error} = await q); } catch (e) { error = e; }
-    if (error && isNetErr(error)) { enqueue(coll, id, data); return true; }   // senza rete: resta sul telefono e parte dopo
-    if (error) {
-      if (prev === undefined) delete cache[coll][id]; else cache[coll][id] = prev;
-      emit(coll, false);
-      const e = new Error(error.message || 'errore'); e.code = errCode(error); throw e;
-    }
-    return true;
+    try {
+      if (before) await before.p;
+      const q = data === null
+        ? sb.from(TABLE).delete().eq('space_id', spaceId).eq('coll', coll).eq('id', id)
+        : sb.from(TABLE).upsert({space_id: spaceId, coll, id, data: clone(data), updated_at: new Date().toISOString()}, {onConflict: 'space_id,coll,id'});
+      let error = null;
+      try { ({error} = await q); } catch (e) { error = e; }
+      if (error && isNetErr(error)) { enqueue(coll, id, data); return true; }   // senza rete: resta sul telefono e parte dopo
+      if (error) {
+        if (flying[k] === me) { if (prev === undefined) delete cache[coll][id]; else cache[coll][id] = prev; emit(coll, false); }
+        const e = new Error(error.message || 'errore'); e.code = errCode(error); throw e;
+      }
+      return true;
+    } finally { if (flying[k] === me) delete flying[k]; done(); }
   }
   /* ---------- coda offline ---------- */
   const qKey = () => 'future_queue_' + (session ? session.user.id : '');

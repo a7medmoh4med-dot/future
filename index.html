@@ -710,6 +710,13 @@ details.gdet[open]>.plan>.ph{display:none}details.gdet>.plan{margin-top:6px}
 .gs-row.on .gs-n{color:var(--muted);text-decoration:line-through}
 .gs-v{white-space:nowrap;font-size:15px;cursor:pointer}.gs-pbtn{flex:none;color:var(--amber);border-color:rgba(255,181,71,.4)}
 .gs-empty{color:var(--muted);font-size:13.5px;padding:10px 2px}
+.gi-more{display:none}.wrap.more .gi-more{display:block}.wrap.more .row2.gi-more{display:grid}.sc>.row2:has([data-act="gs-item-off"]){margin-bottom:14px}
+.gi-chips{display:flex;gap:8px;margin:0 0 12px}.gi-chips .chipbtn:last-child{margin-left:auto;flex:none}
+.gi-st{display:flex;align-items:stretch;border:1px solid var(--stroke2);background:rgba(255,255,255,.05);border-radius:16px;overflow:hidden}.gi-st button{width:48px;flex:none;border:0;background:rgba(255,255,255,.07);color:var(--text);font-size:22px;font-weight:700;padding:0}.fld .gi-st input{border:0;background:none;border-radius:0;box-shadow:none;text-align:center;padding:13px 2px;font-weight:700}
+.gi-pr{display:flex;gap:10px;align-items:flex-end}.gi-pr .fld{flex:1;min-width:0;margin:0}.gi-pr .amtin.sm{min-height:60px}.gi-pr .amtin.sm input{font-size:26px!important}.btn.gi-cam{flex:none;width:112px;height:60px;margin:0;padding:0;font-size:22px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}.gi-pr .fld[style*="none"]+.gi-cam{flex:1;flex-direction:row;gap:8px}.gi-cam small{font-size:11.5px;font-weight:650}
+#gi-ocr{margin:0 4px 10px}#gi-ocr:empty,#gi-tot:empty{display:none}.gi-q #gi-tot{margin:0 4px 10px}.gi-q .row2 .fld{margin-bottom:12px}
+#sheets .wrap.now .sheet,#sheets .wrap.now .bd{transition:none}#sheets .wrap.kbfit{padding-bottom:var(--kb,0px)}
+#sheets .wrap.kb .sheet{max-height:calc(var(--vvh) - 10px);padding-bottom:10px}#sheets .wrap.kb .gi-save{bottom:-10px;margin-bottom:-10px;padding-bottom:10px}#sheets .wrap.kb .gs-dock{bottom:-10px;margin-bottom:-10px;padding-bottom:10px}#sheets .wrap.kb .gs-sugg{max-height:22vh}
 .gi-save{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom));z-index:3;margin:0 -20px calc(-24px - env(safe-area-inset-bottom));padding:14px 20px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(180deg,rgba(16,16,21,0),#101015 14px)}.gi-save .btn{margin:0}
 .gs-add{display:flex;gap:8px;align-items:center;margin-top:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07)}
 .gs-add input{flex:1;min-width:0;border:1px solid var(--stroke2);background:rgba(255,255,255,.05);color:var(--text);border-radius:14px;padding:11px 12px;font-size:16px;outline:none}
@@ -2767,6 +2774,17 @@ function layoutSheet(w) {
   } catch (e) {}
 }
 addEventListener('resize', () => { try { $$('#sheets .wrap').forEach(layoutSheet); } catch (e) {} });
+// tastiera aperta: il foglio si appoggia sopra la tastiera, così campo e pulsanti restano sotto il pollice
+function kbFit() {
+  const vv = window.visualViewport; if (!vv) return;
+  const ae = document.activeElement, typing = !!ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && !/^(checkbox|radio|file)$/.test(ae.type);
+  $$('#sheets .wrap.kbfit').forEach(w => {
+    const gap = typing ? Math.round(w.getBoundingClientRect().bottom - (vv.offsetTop + vv.height)) : 0, on = gap > 80;
+    w.classList.toggle('kb', on); w.style.setProperty('--kb', (on ? gap : 0) + 'px'); w.style.setProperty('--vvh', Math.round(vv.height) + 'px');
+  });
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', () => kbFit()); visualViewport.addEventListener('scroll', () => kbFit()); }
+document.addEventListener('focusin', () => setTimeout(kbFit, 60)); document.addEventListener('focusout', () => setTimeout(kbFit, 60));
 function closeSheet(w) { w = w || $$('#sheets .wrap').pop(); if (!w) return; w.classList.remove('open'); setTimeout(() => { w.remove(); if (!$$('#sheets .wrap').length) setTimeout(() => maybeAsk(), 150); }, 380); }
 function closeAll() { $$('#sheets .wrap').forEach(w => closeSheet(w)); }
 function confirmSheet(title, msg, ok, danger) {
@@ -6481,7 +6499,7 @@ function openGsBp() {
 function openShop(sid) {
   const w = openSheet('<div class="gs" id="gs-body"></div>');
   w._gs = {s: sid || gsCurId(), q: ''}; w._gsSig = '';
-  w._gsDraw = () => gsDraw(w);
+  w._gsDraw = () => gsDraw(w); w.classList.add('kbfit');
   w.addEventListener('input', e => { if (e.target.id === 'gs-q') { w._gs.q = e.target.value; gsSugg(w); } });
   w.addEventListener('keydown', e => { if (e.target.id === 'gs-q' && e.key === 'Enter') { e.preventDefault(); gsAddTyped(w); } });
   gsDraw(w, true);
@@ -6566,16 +6584,18 @@ async function gsAddTyped(w) {
   const inp = $('#gs-q', w), n = (inp ? inp.value : '').trim(); if (!n) { toast('Scrivi il nome del prodotto'); if (inp) inp.focus(); return; }
   const s = gsStore(w._gs.s); if (!s) return;
   const ex = gsItems(s.id).find(i => norm(i.n).trim() === norm(n));
-  const dst = gsDest(w);
-  if (ex) { if (ex.st === 2 && dst === 2) { await gsPut(ex.id, Object.assign({}, ex, {q: r2(ex.q + 1)})); toast(`${ex.n}: ${gsQty(Object.assign({}, ex, {q: r2(ex.q + 1)}))} nel carrello`); } else if (ex.st !== dst) await gsPut(ex.id, Object.assign({}, ex, {st: dst, q: ex.st === 0 ? 1 : ex.q})); else toast(`${ex.n} è già in lista`); }
-  else await gsPut('i_' + newId(), {t: 'i', s: s.id, n: n.slice(0, 60), q: 1, u: 'pz', p: null, st: dst});
-  const it = gsItems(s.id).find(i => norm(i.n).trim() === norm(n));
+  const dst = gsDest(w); let pr = null; // il telefono ha già il dato: non si aspetta la rete
+  if (ex) { if (ex.st === 2 && dst === 2) { pr = gsPut(ex.id, Object.assign({}, ex, {q: r2(ex.q + 1)})); toast(`${ex.n}: ${gsQty(Object.assign({}, ex, {q: r2(ex.q + 1)}))} nel carrello`); } else if (ex.st !== dst) pr = gsPut(ex.id, Object.assign({}, ex, {st: dst, q: ex.st === 0 ? 1 : ex.q})); else toast(`${ex.n} è già in lista`); }
+  else pr = gsPut('i_' + newId(), {t: 'i', s: s.id, n: n.slice(0, 60), q: 1, u: 'pz', p: null, st: dst});
+  const look = () => gsItems(s.id).find(i => norm(i.n).trim() === norm(n) && i.st === dst);
+  if (!look()) await pr;
+  const it = look();
   gsAdded(w, it && it.id, true);
 }
 // aggiunto nel carrello: si apre subito la sua scheda, con prezzo e foto in cima. Nella lista delle cose da prendere no: si continua a scrivere
 function gsAdded(w, id, typed) {
   const it = gsAll().find(x => x.id === id), cart = !!it && it.st === 2, inp = $('#gs-q', w);
-  w._gs.q = ''; if (inp) { inp.value = ''; if (cart) inp.blur(); else if (typed) inp.focus(); }
+  w._gs.q = ''; if (inp) { inp.value = ''; if (!cart && typed) inp.focus(); }
   gsDraw(w, true); if (cart) openGsItem(id, false, true); else if (it) setTimeout(() => gsCmpNote(it), 300);
 }
 
@@ -6584,23 +6604,27 @@ function openGsItem(id, readPrice, fresh) {
   const i = gsAll().find(x => x.id === id); if (!i) return;
   const hist = i.ph.slice().reverse();
   const w = openSheet(`<h3 class="sh-title">${esc(i.n)}</h3><p class="sh-sub">${fresh ? `<b class="g">✓ ${i.st === 2 ? 'Nel carrello' : 'In lista'}</b> · ` : ''}${esc((gsStore(i.s) || {}).n || '')}${i.pd ? ` · prezzo del ${dateShort(i.pd)}` : ''}</p>
-    <label class="fld"><span id="gi-pl">${i.u === 'pz' ? (i.pk > 1 ? 'Prezzo della confezione' : 'Prezzo a pezzo') : 'Prezzo al ' + i.u}</span><div class="amtin sm"><input id="gi-p" inputmode="decimal" placeholder="0,00" value="${i.p == null ? '' : String(i.p).replace('.', ',')}"><b>€</b></div></label>
-    <div id="gi-pks"></div>
-    <button class="chipbtn" data-act="gi-pk-add" style="margin:-2px 0 12px">＋ Altra confezione con un prezzo diverso</button>
-    <button class="btn" data-act="gs-ocr">📷 Leggi il prezzo dal cartellino</button>
-    <p class="ss" id="gi-ocr" style="margin:8px 4px 12px">Fotografa il cartellino sullo scaffale: leggo il prezzo sul telefono, senza servizi esterni.</p>
-    <div class="row2"><label class="fld"><span id="gi-ql">${i.u === 'pz' && i.pk > 1 ? 'Confezioni' : 'Quantità'}</span><input id="gi-q" inputmode="decimal" value="${String(i.q).replace('.', ',')}"></label>
-    <label class="fld"><span>Unità</span><select id="gi-u">${GS_UNITS.map(([k, l]) => `<option value="${k}" ${k === i.u ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-    <label class="fld" id="gi-pkw" style="${i.u === 'pz' ? '' : 'display:none'}"><span>Pezzi in una confezione</span><input id="gi-pk" inputmode="numeric" value="${i.pk}" placeholder="1"></label>
+    <div class="gi-more">
     <label class="fld"><span>Nome</span><input id="gi-n" value="${esc(i.n)}" autocomplete="off"></label>
+    <label class="fld" id="gi-pkw" style="${i.u === 'pz' ? '' : 'display:none'}"><span>Pezzi in una confezione</span><input id="gi-pk" inputmode="numeric" value="${i.pk}" placeholder="1"></label>
     <label class="gf-tx" style="margin-top:6px"><input type="checkbox" id="gi-nb" ${i.nb ? 'checked' : ''}><span>🚫 Non si paga con i buoni pasto <small class="m">· shampoo, detersivi, alcolici…</small></span></label>
     <label class="fld" style="margin-top:12px"><span>Reparto${i.rc ? '' : ' <small class="m" style="text-transform:none;letter-spacing:0">· scelto in automatico</small>'}</span><select id="gi-rc">${GS_REP.map(r => `<option value="${r[0]}" ${r[0] === gsRep(i) ? 'selected' : ''}>${r[1]} ${esc(r[2])}</option>`).join('')}</select></label>
     <label class="fld"><span>Negozio</span><select id="gi-s">${gsStores().map(x => `<option value="${esc(x.id)}" ${x.id === i.s ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select></label>
     ${hist.length ? `<div class="h-label" style="margin:4px 4px 6px">Prezzi di prima</div><div class="card tight">${hist.map(h => `<div class="gs-trip"><span>${h.d ? dateShort(h.d) : '—'}</span><b class="num">${eur(h.p)}</b></div>`).join('')}</div>` : ''}
     ${(() => { const L = gsElsewhere(i); if (!L.length) return ''; const me = gsUnitP(i); return `<div class="h-label" style="margin:10px 4px 6px">Negli altri negozi</div><div class="card tight">${L.map(o => { const d = me ? r2(o.up.v - me.v) : null; return `<div class="gs-trip"><span class="ell">${esc(o.s.n)} <small class="m">· ${eur(o.x.p)}${o.x.u !== 'pz' ? '/' + o.x.u : o.x.pk > 1 ? ` (${o.x.pk} pz)` : ''}${o.x.pd ? ' · ' + dm(o.x.pd) : ''}</small></span><span class="gs-lr">${d == null ? '' : Math.abs(d) < 0.005 ? '<small class="m">uguale</small>' : `<small class="${d < 0 ? 'g' : 'r'}">${d < 0 ? '−' : '+'}${eur(Math.abs(d))}${gsPerLbl(o.up.u) === ' a pezzo' && (i.pk > 1 || o.x.pk > 1) ? ' a pz' : ''}</small>`}${o.x.st > 0 ? '<small class="m">in lista</small>' : `<button class="chipbtn" data-act="gs-mv" data-id="${esc(i.id)}" data-to="${esc(o.x.id)}">Sposta lì</button>`}</span></div>`; }).join('')}</div>`; })()}
-    <div id="gi-tot" class="gs-tot" style="margin-top:6px"></div>
-    <div class="row2"><button class="btn" data-act="gs-item-off" data-id="${esc(i.id)}">${i.st > 0 ? 'Togli dalla lista' : 'Rimetti in lista'}</button><button class="btn danger" data-act="gs-item-del" data-id="${esc(i.id)}">Elimina</button></div>
-    <div class="gi-save"><button class="btn primary" data-act="gs-item-save" data-id="${esc(i.id)}">Salva</button></div>`);
+    </div>
+    <div class="row2 ${fresh ? 'gi-more' : ''}"><button class="btn" data-act="gs-item-off" data-id="${esc(i.id)}">${i.st > 0 ? 'Togli dalla lista' : 'Rimetti in lista'}</button><button class="btn danger" data-act="gs-item-del" data-id="${esc(i.id)}">Elimina</button></div>
+    <div class="gi-q">
+    <div class="gi-chips"><button class="chipbtn" data-act="gi-pk-add">＋ Confezione a prezzo diverso</button><button class="chipbtn" data-act="gi-more">Dettagli</button></div>
+    <div class="row2"><div class="fld" id="gi-qw"><span id="gi-ql">${i.u === 'pz' && i.pk > 1 ? 'Confezioni' : 'Quantità'}</span><div class="gi-st"><button type="button" data-act="gi-qd" data-d="-1" aria-label="Meno">−</button><input id="gi-q" inputmode="decimal" autocomplete="off" value="${String(i.q).replace('.', ',')}"><button type="button" data-act="gi-qd" data-d="1" aria-label="Più">＋</button></div></div>
+    <label class="fld"><span>Unità</span><select id="gi-u">${GS_UNITS.map(([k, l]) => `<option value="${k}" ${k === i.u ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <div id="gi-pks"></div>
+    <div id="gi-tot" class="gs-tot"></div>
+    <p class="ss" id="gi-ocr"></p>
+    <div class="gi-pr"><label class="fld"><span id="gi-pl">${i.u === 'pz' ? (i.pk > 1 ? 'Prezzo della confezione' : 'Prezzo a pezzo') : 'Prezzo al ' + i.u}</span><div class="amtin sm"><input id="gi-p" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0,00" value="${i.p == null ? '' : String(i.p).replace('.', ',')}"><b>€</b></div></label><button type="button" class="btn gi-cam" data-act="gs-ocr" aria-label="Leggi il prezzo dal cartellino">📷<small>Foto prezzo</small></button></div>
+    </div>
+    <div class="gi-save"><button class="btn primary" data-act="gs-item-save" data-id="${esc(i.id)}">${fresh ? 'Salva e avanti' : 'Salva'}</button></div>`);
+  const first = w._gi !== id;
   w._gi = id; w._pks = gsPksOk(i) ? i.pks.map(c => ({p: c.p, kg: c.kg})) : [];
   const upd = () => { gsPksRead(w); const u = $('#gi-u', w).value, pk = Math.max(1, Math.round(+$('#gi-pk', w).value) || 1);
     if (gsPksDraw(w, u)) return;
@@ -6610,7 +6634,11 @@ function openGsItem(id, readPrice, fresh) {
     $('#gi-pl', w).textContent = u === 'pz' ? (pk > 1 ? 'Prezzo della confezione' : 'Prezzo a pezzo') : 'Prezzo al ' + u;
     const ok = q > 0 && p >= 0 && !isNaN(p);
     $('#gi-tot', w).innerHTML = ok ? `<span class="ell">Totale riga${u === 'pz' && pk > 1 && p > 0 ? ` <small class="m">· ${q === 1 ? '' : nf0.format(q) + ' × '}${pk} pz = ${eur(r2(p / pk))} l\u2019uno</small>` : ''}</span><b class="num">${eur(r2(q * p))}</b>` : ''; };
-  w.addEventListener('input', upd); w.addEventListener('change', upd); upd();
+  upd(); if (!first) return w;
+  w.addEventListener('input', upd); w.addEventListener('change', upd);
+  w.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('#gi-p,#gi-q,[data-pkp]')) { e.preventDefault(); gsItemSave(w, id); } });
+  w._fresh = !!fresh; w.classList.add('kbfit'); if (fresh) w.classList.add('now', 'open');
+  kbFit(); if (fresh) { const pi = $('#gi-p', w); if (pi.offsetParent) { pi.focus({preventScroll: true}); try { pi.select(); } catch (e) {} } }
   if (readPrice) setTimeout(() => gsOcr(w), 450);
   return w;
 }
@@ -6621,7 +6649,7 @@ function gsPksRead(w) {
 // righe «Confezione 1 · 4,91 €», «Confezione 2 · 4,61 €»… e il totale fatto dall'app
 function gsPksDraw(w, u) {
   const box = $('#gi-pks', w), on = w._pks && w._pks.length >= 2, kgU = u === 'kg';
-  $('#gi-q', w).closest('.row2').querySelector('label').style.display = on ? 'none' : '';
+  $('#gi-qw', w).style.display = on ? 'none' : '';
   $('#gi-p', w).closest('.fld').style.display = on ? 'none' : '';
   if (on) $('#gi-pkw', w).style.display = 'none';
   if (!on) { if (box.innerHTML) box.innerHTML = ''; return false; }
@@ -6634,6 +6662,17 @@ function gsPksDraw(w, u) {
   $('#gi-tot', w).innerHTML = `<span class="ell">Totale · ${P.length} ${P.length === 1 ? 'confezione' : 'confezioni'}${kg ? ` · ${String(Math.round(kg * 1000) / 1000).replace('.', ',')} kg = ${eur(r2(tot / kg))}/kg` : P.length ? ` · media ${eur(r2(tot / P.length))}` : ''}</span><b class="num">${eur(tot)}</b>`;
   return true;
 }
+// «Salva e avanti»: chiude subito e rimette il cursore sul nome del prossimo prodotto, con la tastiera già aperta
+function gsNext(w, id, d, msg) {
+  if (w._done) return; w._done = 1;
+  gsPut(id, d); toast('✓ ' + msg); closeSheet(w); w.style.pointerEvents = 'none';
+  const l = $$('#sheets .wrap').find(x => x._gs), q = l && $('#gs-q', l); if (q) { q.focus({preventScroll: true}); kbFit(); }
+}
+// il prezzo letto dalla foto va nel campo giusto: quello unico, o la prima confezione ancora vuota
+function gsSetPrice(w, p) {
+  const L = $$('[data-pkp]', w), i = L.length ? (L.find(x => !(parseAmt(x.value) > 0)) || L[L.length - 1]) : $('#gi-p', w); if (!i) return;
+  i.value = String(p).replace('.', ','); i.dispatchEvent(new Event('input', {bubbles: true})); return i;
+}
 async function gsItemSave(w, id) {
   const i = gsAll().find(x => x.id === id); if (!i) return;
   const n = $('#gi-n', w).value.trim(), q = parseAmt($('#gi-q', w).value), pv = $('#gi-p', w).value.trim(), p = pv ? parseAmt(pv) : null;
@@ -6645,10 +6684,12 @@ async function gsItemSave(w, id) {
     const tot = r2(P.reduce((a, c) => a + c.p, 0)), kg = uu === 'kg' && P.every(c => c.kg > 0) ? Math.round(P.reduce((a, c) => a + c.kg, 0) * 1000) / 1000 : 0;
     const d = Object.assign({}, i, {n: n.slice(0, 60), u: uu === 'kg' && !kg ? 'pz' : uu, q: kg || P.length, pks: P, s: $('#gi-s', w).value || i.s, pk: 1, nb: $('#gi-nb', w).checked, rc: $('#gi-rc', w).value === gsGuessRep(n) && !i.rc ? '' : $('#gi-rc', w).value});
     const avg = r2(tot / (kg || P.length)); if (avg !== i.p) { if (i.p != null) d.ph = i.ph.concat({p: i.p, d: i.pd}).slice(-8); d.p = avg; d.pd = today(); }
+    if (w._fresh) { gsNext(w, id, d, `${d.n} · ${P.length} confezioni = ${eur(tot)}`); return; }
     if (await gsPut(id, d) === false) return; closeSheet(w); toast(`Salvato · ${P.length} confezioni = ${eur(tot)}`); return;
   }
   const d = Object.assign({}, i, {pks: [], n: n.slice(0, 60), q, u: $('#gi-u', w).value, s: $('#gi-s', w).value || i.s, pk: Math.max(1, Math.round(+$('#gi-pk', w).value) || 1), nb: $('#gi-nb', w).checked, rc: $('#gi-rc', w).value === gsGuessRep(n) && !i.rc ? '' : $('#gi-rc', w).value});
   if (p !== i.p) { if (i.p != null && p != null) d.ph = i.ph.concat({p: i.p, d: i.pd}).slice(-8); d.p = p; d.pd = p == null ? '' : today(); }
+  if (w._fresh) { gsNext(w, id, d, d.p == null ? `${d.n} · senza prezzo` : `${d.n} · ${eur(r2(d.q * d.p))}`); setTimeout(() => gsCmpNote(Object.assign({}, i, d)), 1500); return; }
   if (await gsPut(id, d) === false) return; closeSheet(w); toast('Salvato'); setTimeout(() => gsCmpNote(Object.assign({}, i, d)), 900);
 }
 
@@ -6746,11 +6787,10 @@ async function gsOcr(w) {
     if (!opts.length) { say('Non riesco a leggere il prezzo da questa foto. Scrivilo tu, oppure riprova più vicino e dritto. Su iPhone puoi anche tenere premuto il campo del prezzo e scegliere «Scansiona testo».'); return; }
     let pick = perUnit && r.unit ? opts.find(o => o.p === r.unit) : opts.find(o => o.l !== 'al kg' && o.l !== 'al litro');
     if (!pick) { say(`Ho trovato solo il prezzo al kg (<b>${eur(r.unit)}</b>), non quello della confezione. Riprova la foto un po\u2019 più lontano, così il prezzo grande entra tutto, oppure scrivilo tu.<span class="gs-chips" style="margin-top:8px"><button class="chipbtn" data-act="gs-ocr-pick" data-v="${r.unit}">Usa ${eur(r.unit)} al kg</button></span>`); return; }
-    const set = p => { const i = $('#gi-p', w); i.value = String(p).replace('.', ','); i.dispatchEvent(new Event('input', {bubbles: true})); };
-    set(pick.p); buzz(15);
+    w._ocrIn = gsSetPrice(w, pick.p); buzz(15);
     let pkMsg = ''; const pm = r.text.match(/(?:\b|\d\s?[gG]\s?)(?:x|×|conf\.?\s*(?:da)?)\s?(\d{1,2})(?![.,]?\d)\s*(?:pz|pezzi)?\b/i), pkEl = $('#gi-pk', w);
     if (pm && pkEl && unitSel === 'pz' && +pm[1] >= 2 && +pm[1] <= 48 && (+pkEl.value || 1) === 1) { pkEl.value = pm[1]; pkEl.dispatchEvent(new Event('input', {bubbles: true})); pkMsg = ` Sul cartellino c\u2019è «x${pm[1]}»: ho messo confezione da ${pm[1]} pezzi (${eur(r2(pick.p / +pm[1]))} l\u2019uno).`; }
-    say(`Ho messo <b>${eur(pick.p)}</b> (${pick.l}).${pkMsg}${opts.length > 1 ? ' Se non è quello giusto tocca l’altro:' : ' Controlla e premi Salva.'}${opts.length > 1 ? `<span class="gs-chips" style="margin-top:8px">${opts.map(o => `<button class="chipbtn ${o === pick ? 'on' : ''}" data-act="gs-ocr-pick" data-v="${o.p}">${eur(o.p)} · ${o.l}</button>`).join('')}</span>` : ''}`);
+    say(`Ho messo <b>${eur(pick.p)}</b> (${pick.l}).${pkMsg}${opts.length > 1 ? ' Se non è quello giusto tocca l’altro:' : ' Controlla e salva.'}${opts.length > 1 ? `<span class="gs-chips" style="margin-top:8px">${opts.map(o => `<button class="chipbtn ${o === pick ? 'on' : ''}" data-act="gs-ocr-pick" data-v="${o.p}">${eur(o.p)} · ${o.l}</button>`).join('')}</span>` : ''}`);
   } catch (e) { console.error(e); say('Lettore non disponibile senza rete: scrivi il prezzo a mano. Su iPhone puoi tenere premuto il campo e scegliere «Scansiona testo».'); }
 }
 
@@ -7304,12 +7344,14 @@ Object.assign(ACT, {
   'gs-store-save': el => gsStoreSave(el),
   'gs-store-del': el => gsStoreDel(el.dataset.id),
   'gs-add': el => gsAddTyped(el.closest('.wrap')),
-  'gs-re': async el => { const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; await gsPut(i.id, Object.assign({}, i, {st: gsDest(el.closest('.wrap')), q: i.q || 1})); const w = $$('#sheets .wrap').find(x => x._gs); if (w) gsAdded(w, i.id); },
+  'gs-re': async el => { const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; const w = $$('#sheets .wrap').find(x => x._gs), st = gsDest(w), pr = gsPut(i.id, Object.assign({}, i, {st, q: i.q || 1})); if (((gsAll().find(x => x.id === i.id)) || {}).st !== st) await pr; if (w) gsAdded(w, i.id); },
   'gs-tog': async el => { const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; buzz(8); await gsPut(i.id, Object.assign({}, i, {st: i.st === 2 ? 1 : 2})); },
   'gs-item': el => openGsItem(el.dataset.id),
   'gs-price': el => openGsItem(el.dataset.id, true),
   'gs-ocr': el => gsOcr(el.closest('.wrap')),
-  'gi-pk-add': el => { const w = el.closest('.wrap'); gsPksRead(w); if (!w._pks.length) { const p = parseAmt($('#gi-p', w).value), q = Math.max(1, Math.round(parseAmt($('#gi-q', w).value)) || 1); w._pks = Array.from({length: $('#gi-u', w).value === 'kg' ? 1 : Math.min(q, 20)}, () => ({p: p > 0 ? p : 0, kg: 0})); } w._pks.push({p: 0, kg: 0}); w.dispatchEvent(new Event('input')); setTimeout(() => { const L = $$('[data-pkp]', w); const x = L[L.length - 1]; if (x) x.focus(); }, 60); },
+  'gi-more': el => { const w = el.closest('.wrap'), on = w.classList.toggle('more'), sh = $('.sheet', w); el.textContent = on ? 'Meno dettagli' : 'Dettagli'; if (on) sh.scrollTop = 0; },
+  'gi-qd': el => { const w = el.closest('.wrap'), u = $('#gi-u', w).value, inp = $('#gi-q', w), st = u === 'pz' ? 1 : u === 'g' ? 50 : 0.1, v = r2((parseAmt(inp.value) || 0) + st * +el.dataset.d); if (v > 0.0001) { inp.value = String(v).replace('.', ','); buzz(6); inp.dispatchEvent(new Event('input', {bubbles: true})); } },
+  'gi-pk-add': el => { const w = el.closest('.wrap'); gsPksRead(w); if (!w._pks.length) { const p = parseAmt($('#gi-p', w).value), q = Math.max(1, Math.round(parseAmt($('#gi-q', w).value)) || 1); w._pks = Array.from({length: $('#gi-u', w).value === 'kg' ? 1 : Math.min(q, 20)}, () => ({p: p > 0 ? p : 0, kg: 0})); } w._pks.push({p: 0, kg: 0}); w.dispatchEvent(new Event('input')); setTimeout(() => { const L = $$('[data-pkp]', w); const x = L[L.length - 1]; if (x) x.focus({preventScroll: true}); kbFit(); const sh = $('.sheet', w); sh.scrollTop = sh.scrollHeight; }, 60); },
   'gi-pk-del': el => { const w = el.closest('.wrap'); gsPksRead(w); w._pks.splice(+el.dataset.k, 1); if (w._pks.length < 2) { const c = w._pks[0]; w._pks = []; if (c && c.p) $('#gi-p', w).value = String(c.p).replace('.', ','); $('#gi-q', w).value = '1'; } w.dispatchEvent(new Event('input')); },
   'gs-item-save': el => gsItemSave(el.closest('.wrap'), el.dataset.id),
   'gs-item-off': async el => { const w = el.closest('.wrap'), i = gsAll().find(x => x.id === el.dataset.id); if (!i) return; if (i.st > 0 && !(await confirmSheet(`Togliere ${esc(i.n)} dalla lista?`, 'Resta tra i prodotti conosciuti con il suo prezzo: lo rimetti in lista con un tocco.', 'Togli'))) return; await gsPut(i.id, Object.assign({}, i, {st: i.st > 0 ? 0 : 1})); closeSheet(w); },
@@ -7337,7 +7379,7 @@ Object.assign(ACT, {
   'gs-finish': el => openGsFinish(el.dataset.id),
   'gs-cmp': el => openGsCmp(el.dataset.id),
   'gs-re-x': async el => { const w = el.closest('.wrap'), x = gsAll().find(y => y.id === el.dataset.id); if (!w || !w._gs || !x) return;
-    const nid = 'i_' + newId(); await gsPut(nid, {t: 'i', s: w._gs.s, n: x.n, q: x.q || 1, u: x.u, pk: x.pk, nb: x.nb, rc: x.rc, p: null, st: gsDest(w)});
+    const nid = 'i_' + newId(), pr = gsPut(nid, {t: 'i', s: w._gs.s, n: x.n, q: x.q || 1, u: x.u, pk: x.pk, nb: x.nb, rc: x.rc, p: null, st: gsDest(w)}); if (!gsAll().some(y => y.id === nid)) await pr;
     gsAdded(w, nid); },
   'gs-where': el => openGsWhere(el.dataset.id),
   'gs-where-mv': el => gsWhereMove(el.dataset.id),
@@ -7349,7 +7391,7 @@ Object.assign(ACT, {
   'gs-bp-save': el => { const w = el.closest('.wrap'), v = parseAmt($('#bp-v', w).value), mx = Math.round(+$('#bp-max', w).value);
     if (!(v > 0)) { toast('Scrivi il valore del buono'); return; } if (!(mx >= 1)) { toast('Scrivi quanti buoni al massimo'); return; }
     lsSet('future_gs_bp', JSON.stringify({on: $('#bp-on', w).checked, v: r2(v), max: mx})); closeSheet(w); $$('#sheets .wrap').filter(x => x._gs).forEach(x => gsDraw(x, true)); toast('Buoni salvati'); },
-  'gs-ocr-pick': el => { const w = el.closest('.wrap'), i = $('#gi-p', w); if (!i) return; i.value = String(el.dataset.v).replace('.', ','); i.dispatchEvent(new Event('input', {bubbles: true})); $$('[data-act="gs-ocr-pick"]', w).forEach(b => b.classList.toggle('on', b === el)); buzz(8); },
+  'gs-ocr-pick': el => { const w = el.closest('.wrap'), i = w._ocrIn && w._ocrIn.isConnected ? w._ocrIn : $('#gi-p', w); if (!i) return; i.value = String(el.dataset.v).replace('.', ','); i.dispatchEvent(new Event('input', {bubbles: true})); $$('[data-act="gs-ocr-pick"]', w).forEach(b => b.classList.toggle('on', b === el)); buzz(8); },
   'gs-dest': el => { const w = el.closest('.wrap'); if (!w || !w._gs) return; w._gs.dest = +el.dataset.v; lsSet('future_gs_dest', el.dataset.v); gsDraw(w, true); const q = $('#gs-q', w); if (q) q.focus(); },
   'gs-qd': async el => {
     const i = gsAll().find(x => x.id === el.dataset.id); if (!i) return;
@@ -8760,7 +8802,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v86'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v87'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
