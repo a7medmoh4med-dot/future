@@ -2198,7 +2198,13 @@ function futK3(ym) {
 }
 function todoHTML() {
   const ym = curYM(), td = today(), items = [];
-  const add = (key, ico, col, t, sub, acts, extra) => items.push({key, h: `<div class="wait" ${extra || ''}><div class="bico" style="--c:${col}">${ico}</div><div style="min-width:0"><div class="t1" style="font-weight:650">${t}</div><div class="tm" style="color:var(--muted)">${sub}</div></div><div class="acts">${acts}</div></div>`});
+  // ogni voce si può togliere con ✕ (per questo mese); quelle che hanno già il loro ✕ lo tengono
+  const hidden = todoHidden();
+  const add = (key, ico, col, t, sub, acts, extra) => {
+    const hid = todoHid(t); if (hidden[hid] === ym) return;
+    if (!/aria-label="[^"]*"\s*>✕<\/button>|>✕<\/button>/.test(acts)) acts = acts.replace(/<button class="btn sm ghost"[^>]*>›<\/button>/, '') + `<button class="btn sm ghost" data-act="todo-hide" data-h="${hid}" aria-label="Togli">✕</button>`;
+    items.push({key, h: `<div class="wait" ${extra || ''}><div class="bico" style="--c:${col}">${ico}</div><div style="min-width:0"><div class="t1" style="font-weight:650">${t}</div><div class="tm" style="color:var(--muted)">${sub}</div></div><div class="acts">${acts}</div></div>`});
+  };
   const late = d => d < td, keyOf = d => (d.slice(0, 7) < ym ? -200 : (late(d) ? -100 : 0) + +d.slice(8));
   // mese scorso da chiudere
   const pm = addMonths(ym, -1);
@@ -2262,8 +2268,13 @@ function todoHTML() {
   if (false && !S.preview && B.kind === 'db' && S.stateLoaded && ((S.real.state || {}).lastBackup || '').slice(0, 7) < ym) add(99, '💾', '#7C8CFF', 'Backup del mese', 'un tocco per salvare una copia dei dati', `<button class="btn sm" data-act="export">Esporta</button><button class="btn sm ghost" data-act="backup-skip" aria-label="Non ora">✕</button>`);
   if (!items.length) return '';
   items.sort((a, b) => a.key - b.key);
-  return `<div class="sec-title">Da fare <small>${items.length}</small></div><div class="card tight stag htodo" style="--i:2">${items.map(x => x.h).join('<div style="height:10px"></div>')}</div>`;
+  // compatta: le prime 3, le altre con «Mostra tutte»
+  const open = lsGet('future_todo_open') === '1', N = 3, vis = open || items.length <= N + 1 ? items : items.slice(0, N);
+  const more = items.length > vis.length ? `<button class="btn ghost" data-act="todo-more" style="margin-top:10px">Mostra tutte (${items.length}) ▾</button>` : open && items.length > N + 1 ? `<button class="btn ghost" data-act="todo-more" style="margin-top:10px">Mostra meno ▴</button>` : '';
+  return `<div class="sec-title">Da fare <small>${items.length}</small></div><div class="card tight stag htodo" style="--i:2">${vis.map(x => x.h).join('<div style="height:10px"></div>')}${more}</div>`;
 }
+const todoHid = t => { let h = 0; const x = String(t).replace(/<[^>]*>/g, ''); for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; return 'h' + (h >>> 0).toString(36); };
+function todoHidden() { try { return JSON.parse(lsGet('future_todo_hide') || '{}') || {}; } catch (e) { return {}; } }
 // mese futuro: l'agenda di quello che ci sarà da fare (solo da leggere)
 function agendaHTML(ym) {
   const items = [], mn = MONTHS[+ym.slice(5) - 1].toLowerCase();
@@ -4911,6 +4922,8 @@ const ACT = {
   saldi: () => openSaldi(),
   'in-arrivo': () => openInArrivo(),
   'cu-fill': () => cushionFill(),
+  'todo-hide': el => { const H = todoHidden(), ym = curYM(); for (const k of Object.keys(H)) if (H[k] < ym) delete H[k]; H[el.dataset.h] = ym; lsSet('future_todo_hide', JSON.stringify(H)); toast('Tolto da Da fare per questo mese'); render(); },
+  'todo-more': () => { lsSet('future_todo_open', lsGet('future_todo_open') === '1' ? '0' : '1'); render(); },
   'yearly-got': el => { const y = (cfg().yearly || []).find(v => v.n === el.dataset.n); if (!y) return; openTx({_new: true, kind: 'in', cat: y.n, a: (+y.a).toFixed(2).replace('.', ','), note: '', d: today(), acc: mainAcc(), to: 'Fondo casa', xb: false, src: ''}); },
   'fut-recs': () => openFutRecs(),
   'acc-detail': () => openSaldi(),
@@ -8835,7 +8848,7 @@ boot();
 </script>
 <script>
 /* aggiornamenti: quando riapri l'app (anche se era solo in sottofondo) controlla se c'è una versione nuova e la carica */
-const APP_VER = 'future-v90'; // deve essere uguale a VERSION in sw.js
+const APP_VER = 'future-v91'; // deve essere uguale a VERSION in sw.js
 let verChk = 0;
 async function checkUpdate() {
   if (location.protocol !== 'https:' || Date.now() - verChk < 60000) return; verChk = Date.now();
